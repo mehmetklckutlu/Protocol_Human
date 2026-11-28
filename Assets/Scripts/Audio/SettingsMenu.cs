@@ -36,6 +36,9 @@ public class SettingsMenu : MonoBehaviour
     private RectTransform box;
     private GameObject mainMenuButton;
     private RectTransform quitButton;
+    private TMP_Text resumeLabel;
+    private GameObject prevTrackButton;
+    private GameObject nextTrackButton;
     private float timeScaleBeforeOpen = 1f;
     private TMP_Text nowPlaying;
     private readonly List<RectTransform> eqBars = new List<RectTransform>();
@@ -57,9 +60,16 @@ public class SettingsMenu : MonoBehaviour
 
     private void OnSceneLoaded(Scene scene)
     {
-        if (IsOpen) Close();
+        if (IsOpen)
+        {
+            timeScaleBeforeOpen = 1f;
+            Close();
+        }
         bool inMenu = scene.name == MainMenuScene;
         if (mainMenuButton != null) mainMenuButton.SetActive(!inMenu);
+        if (resumeLabel != null) resumeLabel.text = inMenu ? "KAPAT" : "DEVAM ET";
+        if (prevTrackButton != null) prevTrackButton.SetActive(!inMenu);
+        if (nextTrackButton != null) nextTrackButton.SetActive(!inMenu);
         // Ana menüde ANA MENÜ düğmesi gizli; ÇIK düğmesi tüm genişliği alır.
         if (quitButton != null)
         {
@@ -86,7 +96,8 @@ public class SettingsMenu : MonoBehaviour
         }
         if (Input.GetKeyDown(KeyCode.Escape))
         {
-            if (IsOpen) Close();
+            if (ElevatorRepairUI.IsOpen) ElevatorRepairUI.Hide();
+            else if (IsOpen) Close();
             else Open();
         }
     }
@@ -101,7 +112,7 @@ public class SettingsMenu : MonoBehaviour
     {
         if (IsOpen) return;
         EnsureEventSystem();
-        timeScaleBeforeOpen = Time.timeScale > 0f ? Time.timeScale : 1f;
+        timeScaleBeforeOpen = Time.timeScale;
         Time.timeScale = 0f;
         if (nowPlaying != null) nowPlaying.text = Music.CurrentDisplayName;
         panelRoot.SetActive(true);
@@ -112,7 +123,8 @@ public class SettingsMenu : MonoBehaviour
     {
         if (!IsOpen) return;
         panelRoot.SetActive(false);
-        Time.timeScale = timeScaleBeforeOpen;
+        bool isGameOver = TurnManager.Instance != null && TurnManager.Instance.IsGameOver;
+        Time.timeScale = isGameOver ? 0f : timeScaleBeforeOpen;
         PlayerPrefs.Save();
         Sfx.Play("ui_click", 0.7f);
     }
@@ -181,27 +193,42 @@ public class SettingsMenu : MonoBehaviour
         Section(ref y, "MÜZİK", HudArt.NoteIcon);
         Row(ref y, "Müzik", "music", () => Music.Volume, v => Music.Volume = v, null);
 
-        Img(box, "NowEdge", HudArt.Solid, HudArt.Outline, Pad + 12f, y, hw - 24f, 44f);
-        Img(box, "NowBg", HudArt.Solid, new Color32(8, 22, 30, 255), Pad + 14f, y - 2f, hw - 28f, 40f);
-        Image note = Img(box, "Note", HudArt.NoteIcon, Cyan, Pad + 26f, y - 10f, 21f, 24f);
+        // Çalan parça çubuğu + önceki / sonraki şarkı değiştirme butonları
+        Img(box, "NowEdge", HudArt.Solid, HudArt.Outline, Pad + 12f, y, hw - 24f, 48f);
+        Img(box, "NowBg", HudArt.Solid, new Color32(8, 22, 30, 255), Pad + 14f, y - 2f, hw - 28f, 44f);
+        Image note = Img(box, "Note", HudArt.NoteIcon, Cyan, Pad + 24f, y - 12f, 20f, 24f);
         note.preserveAspect = true;
-        Text(box, "ÇALAN", 18, DimText, TextAlignmentOptions.MidlineLeft, Pad + 62f, y, 80f, 44f);
-        nowPlaying = Text(box, "", 22, Amber, TextAlignmentOptions.MidlineLeft, Pad + 140f, y, hw - 290f, 44f);
+        Text(box, "ÇALAN", 17, DimText, TextAlignmentOptions.MidlineLeft, Pad + 52f, y, 66f, 48f);
+        nowPlaying = Text(box, "", 21, Amber, TextAlignmentOptions.MidlineLeft, Pad + 120f, y, hw - 324f, 48f);
         nowPlaying.overflowMode = TextOverflowModes.Ellipsis;
-        for (int i = 0; i < 7; i++)
+        for (int i = 0; i < 5; i++)
         {
-            Image bar = Img(box, "Eq" + i, HudArt.Solid, i % 2 == 0 ? Cyan : CyanMid, Pad + hw - 120f + i * 14f, 0f, 8f, 10f);
+            Image bar = Img(box, "Eq" + i, HudArt.Solid, i % 2 == 0 ? Cyan : CyanMid, Pad + hw - 196f + i * 12f, 0f, 7f, 10f);
             RectTransform br = bar.rectTransform;
             br.pivot = new Vector2(0f, 0f);                    // alttan büyür
-            br.anchoredPosition = new Vector2(Pad + hw - 120f + i * 14f, y - 34f);
+            br.anchoredPosition = new Vector2(Pad + hw - 196f + i * 12f, y - 37f);
             eqBars.Add(br);
         }
-        y -= 44f + 30f;
+        prevTrackButton = MakeTrackSwitchButton("PrevTrack", HudArt.PrevIcon, Pad + hw - 118f, y - 7f, 44f, 34f, () =>
+        {
+            if (!Music.CanSwitchTracks) return;
+            Music.PrevTrack();
+            Sfx.Play("ui_click", 0.55f);
+            if (nowPlaying != null) nowPlaying.text = Music.CurrentDisplayName;
+        });
+        nextTrackButton = MakeTrackSwitchButton("NextTrack", HudArt.NextIcon, Pad + hw - 66f, y - 7f, 44f, 34f, () =>
+        {
+            if (!Music.CanSwitchTracks) return;
+            Music.NextTrack();
+            Sfx.Play("ui_click", 0.55f);
+            if (nowPlaying != null) nowPlaying.text = Music.CurrentDisplayName;
+        });
+        y -= 48f + 28f;
 
         // ---- butonlar ----
         float full = hw - 12f;
         Button resume = MakeButton("DEVAM ET", HudArt.PlayIcon, Pad + 6f, y, full, 66f, 26,
-            HudArt.Cyan, new Color32(14, 70, 88, 255), new Color32(225, 255, 255, 255), Close);
+            HudArt.Cyan, new Color32(14, 70, 88, 255), new Color32(225, 255, 255, 255), Close, out resumeLabel);
         y -= 66f + 16f;
         float half = (full - 14f) * 0.5f;
         Button menu = MakeButton("ANA MENÜ", HudArt.HomeIcon, Pad + 6f, y, half, 57f, 22,
@@ -331,8 +358,42 @@ public class SettingsMenu : MonoBehaviour
         y -= 56f;
     }
 
+    private GameObject MakeTrackSwitchButton(string name, Sprite icon, float x, float y, float w, float h, UnityEngine.Events.UnityAction onClick)
+    {
+        Color32 border = HudArt.CyanMid;
+        Color32 fill = new Color32(14, 42, 56, 255);
+        RectTransform rt = NewRect(box, name);
+        Place(rt, x, y, w, h);
+        Image bg = rt.gameObject.AddComponent<Image>();
+        bg.sprite = HudArt.Panel(border, fill);
+        bg.type = Image.Type.Sliced;
+        Button b = rt.gameObject.AddComponent<Button>();
+        b.targetGraphic = bg;
+        b.onClick.AddListener(onClick);
+
+        RectTransform ic = NewRect(rt, "Icon");
+        ic.anchorMin = ic.anchorMax = new Vector2(0.5f, 0.5f);
+        ic.pivot = new Vector2(0.5f, 0.5f);
+        ic.anchoredPosition = Vector2.zero;
+        ic.sizeDelta = new Vector2(16f, 18f);
+        Image icImg = ic.gameObject.AddComponent<Image>();
+        icImg.sprite = icon;
+        icImg.color = Cyan;
+        icImg.preserveAspect = true;
+        icImg.raycastTarget = false;
+
+        HudButtonFx.Attach(rt.gameObject, border, fill);
+        return rt.gameObject;
+    }
+
     private Button MakeButton(string label, Sprite icon, float x, float y, float w, float h, float fontSize,
                               Color32 border, Color32 fill, Color32 textCol, UnityEngine.Events.UnityAction onClick)
+    {
+        return MakeButton(label, icon, x, y, w, h, fontSize, border, fill, textCol, onClick, out _);
+    }
+
+    private Button MakeButton(string label, Sprite icon, float x, float y, float w, float h, float fontSize,
+                              Color32 border, Color32 fill, Color32 textCol, UnityEngine.Events.UnityAction onClick, out TMP_Text textRef)
     {
         RectTransform rt = NewRect(box, label);
         Place(rt, x, y, w, h);
@@ -360,6 +421,7 @@ public class SettingsMenu : MonoBehaviour
 
         TMP_Text t = Text(content, label, fontSize, (Color)textCol, TextAlignmentOptions.Center, 0f, 0f, 10f, 10f);
         t.textWrappingMode = TextWrappingModes.NoWrap;
+        textRef = t;
 
         // Üstüne gelince ses + parlayan çerçeve, basınca koyulaşma
         HudButtonFx.Attach(rt.gameObject, border, fill);
@@ -370,6 +432,8 @@ public class SettingsMenu : MonoBehaviour
     {
         Close();
         Time.timeScale = 1f;
+        ScrapInventory.Reset();
+        FuelInventory.Reset();
         if (Application.CanStreamedLevelBeLoaded(MainMenuScene)) SceneManager.LoadScene(MainMenuScene);
         else SceneManager.LoadScene(0);
     }

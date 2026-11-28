@@ -18,6 +18,7 @@ public static class BlastUtil
             {
                 Vector2Int c = center + new Vector2Int(dx, dy);
                 if (!gm.IsInsideGrid(c)) continue;
+                if (c != center && (gm.IsWall(c) || !gm.HasLineOfSight(center, c))) continue;
                 cells.Add(c);
                 set.Add(c);
             }
@@ -33,7 +34,7 @@ public static class BlastUtil
         }
 
         foreach (ExplosiveBarrel b in new List<ExplosiveBarrel>(ExplosiveBarrel.All))
-            if (b != null && set.Contains(b.Cell)) b.Explode();
+            if (b != null && set.Contains(b.Cell)) b.ExplodeDelayed();
     }
 
     private static void Damage(List<Unit> units, HashSet<Vector2Int> area, IntRange damage, Unit exclude)

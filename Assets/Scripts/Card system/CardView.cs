@@ -507,7 +507,13 @@ public class CardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
                     L.Add((null, "Alan " + N(c.blastRadius.ToString(), NumHex)));
                 }
                 else if (c.cpuRestore > 0) { L.Add((null, N("+" + c.cpuRestore, CpuHex) + " CPU")); L.Add((null, "Ana drone'a")); }
-                else if (c.chargeAll > 0) { L.Add((null, N("+" + c.chargeAll, NumHex) + " Tur Şarj")); L.Add((null, "Dost dronelara")); }
+                else if (c.chargeAll > 0)
+                {
+                    L.Add((null, N("+" + c.chargeAll, NumHex) + " Tur Şarj"));
+                    L.Add((null, "Dost dronelara"));
+                    if (c.allyExtraCardsNextTurn > 0)
+                        L.Add((null, "Sonraki tur " + N((1 + c.allyExtraCardsNextTurn) + "x Kart", CpuHex)));
+                }
                 break;
             case CardType.Summon:
                 L.Add((null, "Dost drone çağırır"));
@@ -619,6 +625,7 @@ public class CardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 
     public void Setup(CardData card, bool interactable, bool selected, int handIndex = -1)
     {
+        if (boundCard != card) pressed = false;
         boundCard = card;
         if (hoveredView == this) HoveredCard = card;
         EnsureEnhancedVisuals();
@@ -904,7 +911,11 @@ public class CardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 
     private void OnDisable()
     {
+        hovered = false;
+        pressed = false;
+        isSelected = false;
         ClearHoverPreview();
+        UpdateSortingOrder();
     }
 
     private void ClearHoverPreview()

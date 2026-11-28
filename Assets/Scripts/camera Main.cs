@@ -88,6 +88,17 @@ public class TacticalCamera : MonoBehaviour
             shakeOffset = Vector3.zero;
         }
 
+        // Ayarlar menüsü, tamir terminali, oyun sonu veya duraklatma sırasında kamera kontrolü kilitli kalsın.
+        bool blockedByPause = SettingsMenu.IsOpen
+                              || ElevatorRepairUI.IsOpen
+                              || Time.timeScale <= 0f
+                              || (TurnManager.Instance != null && TurnManager.Instance.IsGameOver);
+        if (blockedByPause)
+        {
+            isDragging = false;
+            return;
+        }
+
         if (Input.GetKeyDown(focusKey) && targetToFocus != null)
         {
             keepFollowing = false;

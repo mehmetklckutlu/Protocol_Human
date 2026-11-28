@@ -29,6 +29,7 @@ public class ExplosiveBarrel : MonoBehaviour
 
     private GridManager gm;
     private bool exploded;
+    private bool chainScheduled;
     private readonly List<SpriteRenderer> previewTiles = new List<SpriteRenderer>();
 
     private void OnEnable() { if (!All.Contains(this)) All.Add(this); }
@@ -64,11 +65,15 @@ public class ExplosiveBarrel : MonoBehaviour
     public List<Vector2Int> GetBlastCells()
     {
         List<Vector2Int> cells = new List<Vector2Int>();
+        if (gm == null) return cells;
         for (int dx = -explosionRadius; dx <= explosionRadius; dx++)
             for (int dy = -explosionRadius; dy <= explosionRadius; dy++)
             {
                 Vector2Int c = Cell + new Vector2Int(dx, dy);
-                if (gm.IsInsideGrid(c)) cells.Add(c);
+                if (!gm.IsInsideGrid(c)) continue;
+                // Patlama duvarların içinden ve arkasından geçmez (önizleme ile birebir aynı).
+                if (c != Cell && (gm.IsWall(c) || !gm.HasLineOfSight(Cell, c))) continue;
+                cells.Add(c);
             }
         return cells;
     }
@@ -134,13 +139,20 @@ public class ExplosiveBarrel : MonoBehaviour
         foreach (ExplosiveBarrel other in new List<ExplosiveBarrel>(All))
         {
             if (other != null && other != this && !other.exploded && set.Contains(other.Cell))
-                other.StartCoroutine(other.ExplodeAfter(chainDelay));
+                other.ExplodeDelayed(chainDelay);
         }
 
         if (AnimUtil.Trigger(animator, AnimUtil.Explode))
             StartCoroutine(DestroyAfterAnim());
         else
             Destroy(gameObject);
+    }
+
+    public void ExplodeDelayed(float delay = -1f)
+    {
+        if (exploded || chainScheduled || !gameObject.activeInHierarchy) return;
+        chainScheduled = true;
+        StartCoroutine(ExplodeAfter(delay >= 0f ? delay : chainDelay));
     }
 
     private IEnumerator DestroyAfterAnim()

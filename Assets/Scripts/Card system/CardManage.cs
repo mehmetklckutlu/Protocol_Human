@@ -218,7 +218,7 @@ public class CardManager : MonoBehaviour
             if (unit.currentCPU < card.cpuCost) return false;
             if (card.scrapCost > ScrapInventory.Count) return false;
         }
-        else if (unit.cardsPlayedThisTurn >= unit.cardsPerTurn) return false;
+        else if (unit.cardsPlayedThisTurn >= unit.EffectiveCardsPerTurn) return false;
 
         if (card.cardType == CardType.Summon && card.summonPrefab == null) return false;
         // Ana drone kendini patlatırsa oyun biter; bu kart sadece dost drone'lar içindir.
@@ -316,13 +316,21 @@ public class CardManager : MonoBehaviour
             }
         }
 
-        if (card.chargeAll > 0)
+        if (card.chargeAll > 0 || card.allyExtraCardsNextTurn > 0)
         {
             foreach (Unit u in new List<Unit>(TurnManager.Instance.playerUnits))
             {
-                if (u == null) continue;
+                if (u == null || u.IsDead) continue;
                 DroneUnit d = u.GetComponent<DroneUnit>();
-                if (d != null && d.isAlly) d.AddCharge(card.chargeAll);
+                if (d != null && d.isAlly)
+                {
+                    if (card.chargeAll > 0) d.AddCharge(card.chargeAll);
+                    if (card.allyExtraCardsNextTurn > 0)
+                    {
+                        u.bonusCardsNextTurn = Mathf.Max(u.bonusCardsNextTurn, card.allyExtraCardsNextTurn);
+                        FloatingText.Spawn(u.transform.position, "SONRAKİ TUR 2x KART!", new Color(0.45f, 1f, 0.85f), 1);
+                    }
+                }
             }
         }
 
@@ -524,7 +532,7 @@ public class CardManager : MonoBehaviour
     private void AfterCardPlayed(Unit unit)
     {
         if (unit == null || unit.usesCpu || unit.IsDead) return;
-        if (unit.cardsPlayedThisTurn < unit.cardsPerTurn) return;
+        if (unit.cardsPlayedThisTurn < unit.EffectiveCardsPerTurn) return;
 
         TurnManager tm = TurnManager.Instance;
         if (tm == null || !tm.IsInCombat() || tm.CurrentPlayerUnit != unit) return;

@@ -16,12 +16,12 @@ public static class DengeTablosu
     public const string DronePrefabs = "Assets/Prefabs/Dronlar";
     public const string BarrelPrefab = "Assets/Prefabs/Cevre/PatlayanVaril.prefab";
     public const string ScrapPrefab = "Assets/Prefabs/Cevre/HurdaYigini.prefab";
-    public static readonly string[] LevelScenes = { "Assets/Scenes/Buyuk Level.unity", "Assets/Scenes/örnek level.unity" };
+    public static readonly string[] LevelScenes = { "Assets/Scenes/MainLevel.unity", "Assets/Scenes/Tutorial.unity" };
 
     // ───────────────────────── ANA DRONE ─────────────────────────
     public const int MainHP = 160;
     public const int MainMove = 5;
-    public const int MainMaxCPU = 6;
+    public const int MainMaxCPU = 5;
     public const int MainCpuPerTurn = 3;
 
     // ───────────────────────── KARTLAR ─────────────────────────
@@ -40,7 +40,7 @@ public static class DengeTablosu
         Atk("P_Uzak2x",     "Riskli Uzak Saldırı", cpu: 2, scrap: 0, dmg: R(28, 38), range: 6, hit: 0.65f),
         Def("P_Taunt",      "Taunt",               cpu: 1, scrap: 0, shield: R(22, 30), taunt: 2),
         Util("P_CPU",       "CPU Yenile",          cpu: 0, scrap: 0, c => c.cpuRestore = 2),
-        Util("Sarj",        "Şarj",                cpu: 1, scrap: 0, c => c.chargeAll = 1),
+        Util("Sarj",        "Şarj",                cpu: 1, scrap: 0, c => { c.chargeAll = 1; c.allyExtraCardsNextTurn = 1; }),
 
         // Sadece dost uzak drone'un kullandığı kendini imha kartı
         Util("A_Patlat",    "Kendini Patlat",      cpu: 0, scrap: 0, c => { c.selfDestruct = true; c.blastRadius = 2; c.blastDamage = R(40, 55); }),
@@ -77,20 +77,21 @@ public static class DengeTablosu
     public const int MaxHandSize = 9;
 
     // ───────────────────────── DRONE'LAR ─────────────────────────
+    public const float EnemyMoveSpeed = 10f;
     public static readonly DroneSpec[] Drones =
     {
         // Düşmanlar (hepsi ortak kart havuzundan düşürür)
         new DroneSpec("Drone_Dusman_Yakin") { hp = 52,  move = 4, damage = R(8, 12),  range = 1, target = EnemyTargetMode.Nearest,
-            scrap = R(2, 4), cardDrop = 0.35f, blueprintDrop = 0.16f, drops = SharedDropPool },
+            scrap = R(2, 4), cardDrop = 0.35f, blueprintDrop = 0.25f, drops = SharedDropPool },
         new DroneSpec("Drone_Dusman_Uzak")  { hp = 36,  move = 3, damage = R(6, 10),  range = 4, target = EnemyTargetMode.LowestHealth,
-            scrap = R(2, 4), cardDrop = 0.40f, blueprintDrop = 0.18f, drops = SharedDropPool },
+            scrap = R(2, 4), cardDrop = 0.40f, blueprintDrop = 0.28f, drops = SharedDropPool },
         new DroneSpec("Drone_Dusman_Boss")  { hp = 110, move = 3, damage = R(12, 17), range = 1, target = EnemyTargetMode.Nearest,
-            scrap = R(6, 10), cardDrop = 0.65f, blueprintDrop = 0.40f, drops = SharedDropPool },
+            scrap = R(6, 10), cardDrop = 0.65f, blueprintDrop = 0.55f, drops = SharedDropPool },
 
         // Dostlar (blueprint ile çağrılır, şarj = kaç tur yaşar; kitlerinde aynı ortak kartları kullanırlar)
-        new DroneSpec("Drone_Dost_Yakin") { hp = 85,  move = 4, charge = 4, kit = new[] { "YakinSaldiri", "P_Stun", "AnaKalkan" } },
-        new DroneSpec("Drone_Dost_Uzak")  { hp = 50,  move = 3, charge = 4, kit = new[] { "A_Patlat", "UzakSaldiri", "P_Uzak2x" } },
-        new DroneSpec("Drone_Dost_Boss")  { hp = 140, move = 3, charge = 5, kit = new[] { "P_Guclu", "P_Taunt", "P_CPU" } },
+        new DroneSpec("Drone_Dost_Yakin") { hp = 85,  move = 4, charge = 3, kit = new[] { "YakinSaldiri", "P_Stun", "AnaKalkan" } },
+        new DroneSpec("Drone_Dost_Uzak")  { hp = 50,  move = 3, charge = 3, kit = new[] { "A_Patlat", "UzakSaldiri", "P_Uzak2x" } },
+        new DroneSpec("Drone_Dost_Boss")  { hp = 140, move = 3, charge = 4, kit = new[] { "P_Guclu", "P_Taunt", "P_CPU" } },
     };
 
     // ───────────────────────── ÇEVRE ─────────────────────────
@@ -98,7 +99,8 @@ public static class DengeTablosu
     public static readonly IntRange BarrelDamage = R(30, 40);
 
     public static readonly IntRange PileScrap = R(2, 5);
-    public const float PileBlueprintChance = 0.15f;
+    public const float PileSearchDuration = 2f;
+    public const float PileBlueprintChance = 0.25f;
 
     // ═════════════════════════ Uygulama ═════════════════════════
 
@@ -144,7 +146,7 @@ public static class DengeTablosu
             // Kartın türü dışındaki alanları sıfırla: eski kartlarda kalan çöp değerler etki etmesin.
             c.damage = 0; c.range = 1; c.hitChance = 1f; c.critChance = 0f; c.stunChance = 0f; c.stunTurns = 1;
             c.shield = 0; c.tauntTurns = 0;
-            c.cpuRestore = 0; c.chargeAll = 0; c.selfDestruct = false; c.blastRadius = 2; c.blastDamage = 0;
+            c.cpuRestore = 0; c.chargeAll = 0; c.allyExtraCardsNextTurn = 0; c.selfDestruct = false; c.blastRadius = 2; c.blastDamage = 0;
 
             if (s.type == CardType.Attack)
             {
@@ -178,6 +180,7 @@ public static class DengeTablosu
                 EnemyAI ai = root.GetComponent<EnemyAI>();
                 if (ai != null)
                 {
+                    ai.moveSpeed = EnemyMoveSpeed;
                     ai.attackDamage = s.damage;
                     ai.attackRange = s.range;
                     ai.targetMode = s.target;
@@ -229,6 +232,7 @@ public static class DengeTablosu
 
     private static void ApplyPile(SerializedObject so)
     {
+        so.FindProperty("searchDuration").floatValue = PileSearchDuration;
         SetRange(so.FindProperty("scrap"), PileScrap);
         so.FindProperty("blueprintChance").floatValue = PileBlueprintChance;
         so.ApplyModifiedPropertiesWithoutUndo();
@@ -238,13 +242,14 @@ public static class DengeTablosu
     /// Sahnelerdeki örneklerde, tabloda yönetilen alanlardaki override'ları geri alır (prefab değeri geçerli olsun).
     /// Prefab'a bağlı olmayan objelere değeri doğrudan yazar. Ana drone değerlerini de ayarlar.
     /// </summary>
-    private static void ApplyScenes()
+    public static void ApplyScenes()
     {
         string[] unitProps = { "maxHealth", "currentHealth", "maxMovement" };
-        string[] aiProps = { "attackDamage", "attackRange", "targetMode" };
+        string[] tutorialUnitProps = { "maxMovement" };
+        string[] aiProps = { "moveSpeed", "attackDamage", "attackRange", "targetMode" };
         string[] droneProps = { "charge", "scrap", "cardDropChance", "blueprintChance", "dropCards" };
         string[] barrelProps = { "explosionRadius", "explosionDamage" };
-        string[] pileProps = { "scrap", "blueprintChance" };
+        string[] pileProps = { "searchDuration", "scrap", "blueprintChance" };
 
         var cards = new Dictionary<string, CardData>();
         foreach (CardSpec s in Cards) cards[s.file] = LoadCard(s.file);
@@ -254,6 +259,13 @@ public static class DengeTablosu
 
         foreach (string path in LevelScenes)
         {
+            if (!System.IO.File.Exists(path))
+            {
+                Debug.LogWarning("[Denge] Sahne bulunamadı, atlandı: " + path);
+                continue;
+            }
+
+            bool isTutorial = path.EndsWith("Tutorial.unity", StringComparison.OrdinalIgnoreCase);
             bool wasOpen = open.Contains(path);
             var scene = wasOpen ? EditorSceneManager.GetSceneByPath(path) : EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
 
@@ -269,7 +281,8 @@ public static class DengeTablosu
                         EditorUtility.SetDirty(u);
                         continue;
                     }
-                    RevertOrNothing(u, unitProps);
+                    // Tutorial'daki ilk eğitim drone'u kasıtlı olarak yarı canlı; HP override'ını koru.
+                    RevertOrNothing(u, isTutorial ? tutorialUnitProps : unitProps);
                     RevertOrNothing(u.GetComponent<EnemyAI>(), aiProps);
                     RevertOrNothing(u.GetComponent<DroneUnit>(), droneProps);
                 }
@@ -370,5 +383,40 @@ public static class DengeTablosu
         public string[] drops = Array.Empty<string>();
         public string[] kit = Array.Empty<string>();
         public DroneSpec(string prefab) { this.prefab = prefab; }
+    }
+}
+
+/// <summary>
+/// Derleme bittiğinde MainLevel ve Tutorial sahnelerindeki ana drone maxCPU=5 ve
+/// prefab override'larını otomatik bir kez eşitler (menüden tıklama gerektirmez).
+/// </summary>
+[InitializeOnLoad]
+internal static class DengeSceneAutoSync
+{
+    private const string DoneKey = "ProtocolHuman_DengeAutoSync_v2_Cpu5Speed10";
+
+    static DengeSceneAutoSync()
+    {
+        if (EditorPrefs.GetBool(DoneKey, false)) return;
+        EditorApplication.delayCall += TryRunOnce;
+        EditorApplication.playModeStateChanged += OnPlayModeChanged;
+    }
+
+    private static void TryRunOnce()
+    {
+        if (EditorPrefs.GetBool(DoneKey, false)) return;
+        if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling) return;
+
+        DengeTablosu.ApplyScenes();
+        AssetDatabase.SaveAssets();
+        EditorPrefs.SetBool(DoneKey, true);
+        EditorApplication.playModeStateChanged -= OnPlayModeChanged;
+        Debug.Log("<color=#7CFF8A>[Denge]</color> MainLevel ve Tutorial sahneleri yeni denge değerleriyle otomatik güncellendi (Max CPU=5, hız=10, hurda=2s, blueprint & şarj).");
+    }
+
+    private static void OnPlayModeChanged(PlayModeStateChange state)
+    {
+        if (state == PlayModeStateChange.EnteredEditMode)
+            EditorApplication.delayCall += TryRunOnce;
     }
 }

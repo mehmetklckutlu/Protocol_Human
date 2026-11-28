@@ -20,6 +20,8 @@ public class CardHandUI : MonoBehaviour
 
     private int lastCount = -1;
     private bool wasInCombat = false;
+    private readonly List<CardView> pool = new List<CardView>();
+    private bool cleanedInitialChildren = false;
 
     private void Start()
     {
@@ -81,15 +83,20 @@ public class CardHandUI : MonoBehaviour
         if (handRoot != null) handRoot.SetActive(inCombat);
         if (!inCombat)
         {
+            for (int i = 0; i < pool.Count; i++)
+                if (pool[i] != null) pool[i].gameObject.SetActive(false);
             wasInCombat = false;
             lastCount = -1;
             return;
         }
 
-        // Önce ayır, sonra yok et: Destroy kare sonunda çalışır, ayrılmazsa eski kartlar da layout'a girer.
-        var old = new List<Transform>();
-        foreach (Transform child in container) old.Add(child);
-        foreach (Transform child in old) { child.SetParent(null, false); Destroy(child.gameObject); }
+        if (!cleanedInitialChildren)
+        {
+            cleanedInitialChildren = true;
+            var stray = new List<Transform>();
+            foreach (Transform child in container) stray.Add(child);
+            foreach (Transform child in stray) { child.SetParent(null, false); Destroy(child.gameObject); }
+        }
 
         List<CardData> validCards = new List<CardData>();
         List<int> handIndices = new List<int>();
@@ -101,15 +108,24 @@ public class CardHandUI : MonoBehaviour
             handIndices.Add(h);
         }
 
-        bool playIntro = !wasInCombat || validCards.Count > lastCount;
+        bool enteringCombat = !wasInCombat;
+        int prevCount = lastCount;
         wasInCombat = true;
         lastCount = validCards.Count;
+
+        // Havuzdaki yok olmuş referansları temizle
+        pool.RemoveAll(v => v == null);
+        while (pool.Count < validCards.Count)
+            pool.Add(Instantiate(cardPrefab, container));
 
         var views = new List<CardView>(validCards.Count);
         for (int i = 0; i < validCards.Count; i++)
         {
             CardData card = validCards[i];
-            CardView view = Instantiate(cardPrefab, container);
+            CardView view = pool[i];
+            if (!view.gameObject.activeSelf) view.gameObject.SetActive(true);
+            view.transform.SetSiblingIndex(i);
+            bool playIntro = enteringCombat || (prevCount >= 0 && i >= prevCount);
             view.SetHandSlot(i, validCards.Count, playIntro);
             int handIndex = handIndices[i];
             // Sadece tıklanan kopya seçili görünsün; aynı türden diğer kart yerinde kalsın.
@@ -117,6 +133,10 @@ public class CardHandUI : MonoBehaviour
             view.Setup(card, cm.CanPlay(card), selected, handIndex);
             views.Add(view);
         }
+
+        for (int i = validCards.Count; i < pool.Count; i++)
+            if (pool[i].gameObject.activeSelf) pool[i].gameObject.SetActive(false);
+
         LayoutCards(views);
     }
 }

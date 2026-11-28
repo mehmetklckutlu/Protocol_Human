@@ -42,7 +42,7 @@ public class UnitMovement : MonoBehaviour
     {
         if (TurnManager.Instance == null || GridManager.Instance == null || !myUnit.isPlayerOwned || myUnit.IsDead)
             return;
-        if (SettingsMenu.IsOpen) return; // Ayarlar açıkken haritaya tıklanmasın
+        if (SettingsMenu.IsOpen || ElevatorRepairUI.IsOpen) return; // Ayarlar/tamir ekranı açıkken haritaya tıklanmasın
         bool inCombat = TurnManager.Instance.IsInCombat();
         bool isCardTargeting = CardManager.Instance != null && CardManager.Instance.IsTargeting;
         bool blocksMapInput = CardManager.Instance != null && CardManager.Instance.BlocksMapInput;
@@ -194,6 +194,25 @@ public class UnitMovement : MonoBehaviour
 
     public bool IsMoving => isMoving;
 
+    /// <summary>Asansör inişi/ışınlama gibi durumlarda birimin grid konumunu doğrudan günceller.</summary>
+    public void SetGridPosition(Vector2Int cell)
+    {
+        CurrentGridPosition = cell;
+    }
+
+    /// <summary>Devam eden keşif yürüyüşünü temizce durdurur (ör. tamirli çıkış asansörüne binerken).</summary>
+    public void CancelMovement()
+    {
+        if (moveCoroutine != null)
+        {
+            StopCoroutine(moveCoroutine);
+            moveCoroutine = null;
+        }
+        pendingRedirectPath = null;
+        pendingArrivalAction = null;
+        isMoving = false;
+    }
+
     public bool TryMoveNextTo(Vector2Int target, System.Action onArrive)
     {
         if (!enabled) return false;
@@ -339,7 +358,7 @@ public class UnitMovement : MonoBehaviour
 
         System.Action callback = pendingArrivalAction;
         pendingArrivalAction = null;
-        if (callback != null && (TurnManager.Instance == null || !TurnManager.Instance.IsInCombat()))
+        if (callback != null && (combatMove || TurnManager.Instance == null || !TurnManager.Instance.IsInCombat()))
         {
             callback.Invoke();
         }

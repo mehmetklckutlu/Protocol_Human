@@ -45,6 +45,8 @@ public class CardData : ScriptableObject
     [Min(0)] public int cpuRestore = 0;
     [Tooltip("Tüm dost drone'ların şarjını bu kadar tur uzatır.")]
     [Min(0)] public int chargeAll = 0;
+    [Tooltip("Tüm dost drone'lara bir sonraki turda fazladan bu kadar kart oynama hakkı verir (1 = toplam 2 kart).")]
+    [Min(0)] public int allyExtraCardsNextTurn = 0;
     [Tooltip("Açık: kartı oynayan birim kendini patlatır. Ana drone bu kartı oynayamaz.")]
     public bool selfDestruct = false;
     [Min(0)] public int blastRadius = 2;
@@ -76,6 +78,20 @@ public class CardData : ScriptableObject
     }
 
     public int RollShield() => shield.Roll();
+
+    /// <summary>El doluyken (maks. kart sayısı) alınamayan kartın değerine yakın hurda karşılığını hesaplar.</summary>
+    public int RollSalvageScrap()
+    {
+        if (scrapCost > 0)
+        {
+            int lo = Mathf.Max(2, Mathf.RoundToInt(scrapCost * 0.7f));
+            int hi = Mathf.Max(lo, scrapCost);
+            return Random.Range(lo, hi + 1);
+        }
+        if (cardType == CardType.Summon) return Random.Range(4, 7);
+        if (strongCard || cpuCost >= 2) return Random.Range(3, 6);
+        return Random.Range(2, 4);
+    }
 
     /// <summary>Kartın ortasında büyük yazan değer ("18-26" gibi). Boşsa gösterilmez.</summary>
     public string MainValueText
@@ -117,7 +133,12 @@ public class CardData : ScriptableObject
             case CardType.Utility:
                 if (selfDestruct) text = $"Kendini imha eder\nAlan {blastRadius} · <b>{blastDamage} Hasar</b>";
                 else if (cpuRestore > 0) text = $"Ana drone'a\n<b>+{cpuRestore} CPU</b> kazandırır";
-                else if (chargeAll > 0) text = $"Dost dronelara\n<b>+{chargeAll} Tur Şarj</b> verir";
+                else if (chargeAll > 0)
+                {
+                    text = $"Dost dronelara\n<b>+{chargeAll} Tur Şarj</b> verir";
+                    if (allyExtraCardsNextTurn > 0)
+                        text += $"\nBir sonraki tur <b>{1 + allyExtraCardsNextTurn} kez</b> kart oynarlar";
+                }
                 break;
             case CardType.Summon:
                 if (summonPrefab != null)

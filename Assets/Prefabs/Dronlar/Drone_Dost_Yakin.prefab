@@ -153,7 +153,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DroneUnit
   droneType: 0
   isAlly: 1
-  charge: 4
+  charge: 3
   kit:
   - {fileID: 11400000, guid: f9b73892fb674ef458eb578e36b51035, type: 2}
   - {fileID: 11400000, guid: e2d2bad455e451e4a9bb3d31dc27940c, type: 2}

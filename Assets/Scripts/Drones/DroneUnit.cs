@@ -17,6 +17,8 @@ public class DroneUnit : MonoBehaviour
     [Min(1)] public int charge = 3;
     [Tooltip("Bu drone'un elindeki kartlar. Her tur hepsi yeniden kullanılabilir, turda 1 tanesi oynanır.")]
     public List<CardData> kit = new List<CardData>();
+    [Tooltip("Savaş bittiğinde hala ayaktaysa yere düşüreceği rastgele hurda aralığı (0 = drone türüne göre otomatik: Yakın/Uzak 2-4, Boss 4-7).")]
+    public IntRange endCombatScrap = new IntRange(0, 0);
 
     [Header("Düşman Drone: Ölünce Düşenler")]
     [Tooltip("Ölünce düşen hurda (aralıktan rastgele).")]
@@ -27,8 +29,8 @@ public class DroneUnit : MonoBehaviour
     public List<CardData> dropCards = new List<CardData>();
     [Tooltip("Bu drone'un blueprint kartı.")]
     public CardData blueprint;
-    [Tooltip("Blueprint düşme ihtimali (0.25 = %25).")]
-    [Range(0f, 1f)] public float blueprintChance = 0.25f;
+    [Tooltip("Blueprint düşme ihtimali (0.35 = %35).")]
+    [Range(0f, 1f)] public float blueprintChance = 0.35f;
 
     private Unit unit;
     private TextMeshPro chargeLabel;
@@ -48,6 +50,13 @@ public class DroneUnit : MonoBehaviour
     {
         unit.OnDeath += HandleDeath;
         if (isAlly) CreateChargeLabel();
+    }
+
+    /// <summary>Savaş bittiğinde ayakta kalan dost drone'un yere düşüreceği rastgele hurda miktarı.</summary>
+    public int RollEndCombatScrap()
+    {
+        if (endCombatScrap.max > 0) return Mathf.Max(1, endCombatScrap.Roll());
+        return droneType == DroneType.Boss ? Random.Range(4, 8) : Random.Range(2, 5);
     }
 
     public void AddCharge(int amount)

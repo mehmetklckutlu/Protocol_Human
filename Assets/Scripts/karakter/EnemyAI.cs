@@ -10,7 +10,7 @@ public class EnemyAI : MonoBehaviour
     private Unit myUnit;
 
     [Header("Yapay Zeka Ayarları")]
-    public float moveSpeed = 5f;
+    public float moveSpeed = 10f;
     [Tooltip("Her saldırıda bu aralıktan rastgele hasar atılır.")]
     public IntRange attackDamage = new IntRange(10, 16);
     [Tooltip("Kaç kare uzaktan saldırabilir (1 = yakın dövüş).")]
@@ -20,6 +20,8 @@ public class EnemyAI : MonoBehaviour
 
     [Header("Görüş (Vision) ve Uyanma")]
     public int visionRange = 15;
+    [Tooltip("Bu düşman oyuncuyu fark ettiğinde, bu menzildeki (duvar arkası olmayan) diğer düşmanlar da uyanır.")]
+    [Min(0)] public int alertAllyRange = 20;
     public bool isAwake = false;
     public LayerMask obstacleLayer;
 
@@ -58,33 +60,77 @@ public class EnemyAI : MonoBehaviour
 
         foreach (Unit target in TurnManager.Instance.playerUnits)
         {
-            if (target == null) continue;
+            if (target == null || target.IsDead) continue;
 
             Vector2Int targetPos = GridManager.Instance.GetGridPosition(target.transform.position);
             int distanceToTarget = Mathf.Abs(currentPos.x - targetPos.x) + Mathf.Abs(currentPos.y - targetPos.y);
 
             if (distanceToTarget > visionRange) continue;
 
-            RaycastHit2D hit = Physics2D.Linecast(transform.position, target.transform.position, obstacleLayer);
-            if (hit.collider != null) continue;
+            // Saldırı görüş hattıyla tutarlı: duvar arkası uyanmayı her zaman engeller.
+            if (!GridManager.Instance.HasLineOfSight(currentPos, targetPos)) continue;
 
-            WakeUp();
+            if (obstacleLayer.value != 0)
+            {
+                RaycastHit2D hit = Physics2D.Linecast(transform.position, target.transform.position, obstacleLayer);
+                if (hit.collider != null) continue;
+            }
+
+            WakeUp(propagateAlert: true);
             return;
         }
     }
 
-    private void WakeUp()
+    public void WakeUp(bool propagateAlert = true)
     {
+        if (isAwake) return;
         isAwake = true;
-        Sfx.Play("enemy_alert", 0.6f, 0.03f, 0.6f);
-        Debug.Log($"<color=red>{gameObject.name} oyuncuyu FARK ETTİ!</color>");
 
-        TurnManager.Instance.UpdateCombatState();
+        if (propagateAlert)
+        {
+            Sfx.Play("enemy_alert", 0.6f, 0.03f, 0.6f);
+            Debug.Log($"<color=red>{gameObject.name} oyuncuyu FARK ETTİ!</color>");
+        }
+        else
+        {
+            Debug.Log($"<color=orange>{gameObject.name} yakındaki alarm üzerine UYANDI!</color>");
+        }
 
         if (TurnOrderUI.Instance != null)
             TurnOrderUI.Instance.AddUnitToQueue(myUnit);
 
-        StartCoroutine(TurnManager.Instance.ShowEnemyAlert());
+        // Bizi fark eden drone, kendi 20 menzilindeki duvar arkası olmayan tüm diğer düşmanları da uyandırır.
+        if (propagateAlert && alertAllyRange > 0 && TurnManager.Instance != null && GridManager.Instance != null)
+        {
+            Vector2Int myCell = GridManager.Instance.GetGridPosition(transform.position);
+            List<Unit> enemies = TurnManager.Instance.enemyUnits;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                Unit other = enemies[i];
+                if (other == null || other == myUnit || other.IsDead) continue;
+
+                EnemyAI otherAI = other.GetComponent<EnemyAI>();
+                if (otherAI == null || otherAI.isAwake) continue;
+
+                Vector2Int otherCell = GridManager.Instance.GetGridPosition(other.transform.position);
+                if (Dist(myCell, otherCell) > alertAllyRange) continue;
+                if (!GridManager.Instance.HasLineOfSight(myCell, otherCell)) continue;
+
+                if (obstacleLayer.value != 0)
+                {
+                    RaycastHit2D hit = Physics2D.Linecast(transform.position, other.transform.position, obstacleLayer);
+                    if (hit.collider != null) continue;
+                }
+
+                otherAI.WakeUp(propagateAlert: false);
+            }
+        }
+
+        if (propagateAlert && TurnManager.Instance != null)
+        {
+            TurnManager.Instance.UpdateCombatState();
+            StartCoroutine(TurnManager.Instance.ShowEnemyAlert());
+        }
     }
 
     private int Dist(Vector2Int a, Vector2Int b)
@@ -228,22 +274,39 @@ public class EnemyAI : MonoBehaviour
                 if (path.Count > myUnit.currentMovement) path = path.GetRange(0, myUnit.currentMovement);
                 if (path.Count == 0) break;
 
+                // Oyuncu drone'larıyla birebir aynı sabit hızlı XY bütçe hareketi (Z ekseni yavaşlaması ve kare arası duraksama yok)
                 int stepsMoved = 0;
+                float budget = 0f;
+                float effSpeed = Mathf.Max(moveSpeed, 10f);
+
                 foreach (Node node in path)
                 {
                     if (GridManager.Instance.IsCellOccupied(node.gridPosition, myUnit))
                         break;
 
                     Vector3 targetWorldPos = node.worldPosition;
-                    while (Vector2.Distance(new Vector2(transform.position.x, transform.position.y), new Vector2(targetWorldPos.x, targetWorldPos.y)) > 0.01f)
-                    {
-                        Vector3 newPos = Vector3.MoveTowards(transform.position, targetWorldPos, moveSpeed * Time.deltaTime);
-                        newPos.z = newPos.y * 0.01f;
-                        transform.position = newPos;
-                        yield return null;
-                    }
                     targetWorldPos.z = targetWorldPos.y * 0.01f;
-                    transform.position = targetWorldPos;
+
+                    while (true)
+                    {
+                        Vector3 pos = transform.position;
+                        float dist = Vector2.Distance(new Vector2(pos.x, pos.y), new Vector2(targetWorldPos.x, targetWorldPos.y));
+                        if (budget >= dist)
+                        {
+                            budget -= dist;
+                            transform.position = targetWorldPos;
+                            break;
+                        }
+                        if (budget > 0f)
+                        {
+                            Vector2 p2 = Vector2.MoveTowards(new Vector2(pos.x, pos.y), new Vector2(targetWorldPos.x, targetWorldPos.y), budget);
+                            transform.position = new Vector3(p2.x, p2.y, p2.y * 0.01f);
+                            budget = 0f;
+                        }
+                        yield return null;
+                        budget += effSpeed * Time.deltaTime;
+                    }
+
                     currentPos = node.gridPosition;
                     myUnit.UseMovement(1);
                     stepsMoved++;

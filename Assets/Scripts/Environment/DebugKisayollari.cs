@@ -18,12 +18,32 @@ public class DebugKisayollari : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.F2)) WakeAllEnemies();
         if (Input.GetKeyDown(KeyCode.F3)) KillOneEnemy();
         if (Input.GetKeyDown(KeyCode.F4)) KillMain();
+        if (Input.GetKeyDown(KeyCode.F5)) GiveFuelTube();
+    }
+
+    private void GiveFuelTube()
+    {
+        FuelType[] order = { FuelType.G, FuelType.K, FuelType.E };
+        foreach (FuelType t in order)
+        {
+            bool installed = ExitElevator.Instance != null && ExitElevator.Instance.IsFuelInstalled(t);
+            if (!installed && !FuelInventory.Has(t))
+            {
+                FuelInventory.Add(t);
+                Debug.Log($"F5: {FuelInventory.DisplayName(t)} eklendi.");
+                return;
+            }
+        }
+        Debug.Log("F5: 3 renk yakıtın tamamı zaten elde veya takılı.");
     }
 
     private void GiveEverything()
     {
         if (CardManager.Instance == null) return;
         ScrapInventory.Add(100);
+        FuelInventory.Add(FuelType.G);
+        FuelInventory.Add(FuelType.K);
+        FuelInventory.Add(FuelType.E);
         foreach (string guid in AssetDatabase.FindAssets("t:CardData"))
         {
             CardData c = AssetDatabase.LoadAssetAtPath<CardData>(AssetDatabase.GUIDToAssetPath(guid));

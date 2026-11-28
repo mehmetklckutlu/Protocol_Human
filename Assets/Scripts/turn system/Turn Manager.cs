@@ -116,8 +116,6 @@ public class TurnManager : MonoBehaviour
         if (Input.GetKeyDown(endTurnHotkey))
         {
             if (DialogState.Active) return;
-            GameObject dialog = GameObject.Find("Dialog");
-            if (dialog != null && dialog.activeInHierarchy) return;
 
             if (CurrentPlayerUnit != null)
             {
@@ -187,11 +185,27 @@ public class TurnManager : MonoBehaviour
 
         foreach (Unit player in new List<Unit>(playerUnits))
         {
-            if (player == null) continue;
+            if (player == null || player.IsDead) continue;
             DroneUnit d = player.GetComponent<DroneUnit>();
             if (d != null && d.isAlly)
             {
-                FloatingText.Spawn(player.transform.position, "KAPANDI", Color.gray);
+                if (!IsGameOver)
+                {
+                    int dropScrap = d.RollEndCombatScrap();
+                    if (dropScrap > 0)
+                    {
+                        LootPickup.Spawn(player.transform.position, dropScrap, null, null);
+                        FloatingText.Spawn(player.transform.position, "KAPANDI · HURDA", new Color(1f, 0.82f, 0.32f));
+                    }
+                    else
+                    {
+                        FloatingText.Spawn(player.transform.position, "KAPANDI", Color.gray);
+                    }
+                }
+                else
+                {
+                    FloatingText.Spawn(player.transform.position, "KAPANDI", Color.gray);
+                }
                 player.Kill();
             }
         }

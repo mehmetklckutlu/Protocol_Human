@@ -52,6 +52,7 @@ public static class GameOverUI
     {
         Time.timeScale = 1f;
         ScrapInventory.Reset();
+        FuelInventory.Reset();
         if (Application.CanStreamedLevelBeLoaded(MainMenuScene)) SceneManager.LoadScene(MainMenuScene);
         else SceneManager.LoadScene(0);
     }

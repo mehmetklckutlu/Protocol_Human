@@ -521,13 +521,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b76ad64be3930334da8c9666a3e3cbae, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyAI
-  moveSpeed: 5
+  moveSpeed: 10
   attackDamage:
     min: 12
     max: 17
   attackRange: 1
   targetMode: 0
   visionRange: 10
+  alertAllyRange: 20
   isAwake: 0
   obstacleLayer:
     serializedVersion: 2
@@ -561,7 +562,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: de3dbaedeab24a34eb74bfbbc9478001, type: 2}
   - {fileID: 11400000, guid: 208a5d3920a003c448aa6692543998ec, type: 2}
   blueprint: {fileID: 11400000, guid: dee79491a5decb249a1a043cd2106bbd, type: 2}
-  blueprintChance: 0.4
+  blueprintChance: 0.55
 --- !u!95 &1389475650985021176
 Animator:
   serializedVersion: 7

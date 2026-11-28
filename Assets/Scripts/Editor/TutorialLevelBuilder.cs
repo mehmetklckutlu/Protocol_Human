@@ -80,6 +80,12 @@ public static class TutorialLevelBuilder
         {80,0}, {103,1},
     };
 
+    // Oda B (Hurda) üst duvarında dolu yeşil yakıt yuvası, B-C kapısı yanında boş yeşil yakıt yuvası,
+    // Oda D (Savunma) üst duvarında tek kullanımlık Tamir Bloğu
+    private static readonly Vector2Int FuseSourceCell = new Vector2Int(22, 4);
+    private static readonly Vector2Int FuseDoorSocketCell = new Vector2Int(29, 2);
+    private static readonly Vector2Int RepairTileCell = new Vector2Int(63, 7);
+
     // ---- Duvarlar: örnek leveldeki kurallarla ----
     // Duvarın zemine bakan sırası (iç sıra): altında kablolar, sağ/sol duvarlarda döndürülmüş kablolar, köşelerde köşe parçaları.
     // Arka sıra (dış sıra): altında borular, köşelerde boru köşesi. Walls tilemap'i bunların üstüne yarı saydam koyu katman basar.
@@ -389,6 +395,10 @@ public static class TutorialLevelBuilder
         tut.defenseCard = LoadCard("AnaKalkan");
         tut.summonCard = LoadCard("BP_Yakin");
         tut.nextScene = "MainLevel";
+
+        // ---- Yakıt (Fuse) yuvaları + Tamir Bloğu + Yeşil B-C kapısı ----
+        InstallFuseAndRepairInScene(scene, wallMap, tut);
+
         EditorUtility.SetDirty(tut);
 
         AddToBuildSettings(TargetScenePath);
@@ -668,14 +678,18 @@ public static class TutorialLevelBuilder
         return copy;
     }
 
-    private static GameObject InstantiatePrefab(string prefabName, Transform parent)
+    private static GameObject InstantiatePrefab(string prefabName, Transform parent, Scene? targetScene = null)
     {
+        Scene sceneToUse = targetScene.HasValue && targetScene.Value.IsValid()
+            ? targetScene.Value
+            : SceneManager.GetActiveScene();
+
         foreach (string guid in AssetDatabase.FindAssets(prefabName + " t:Prefab"))
         {
             string path = AssetDatabase.GUIDToAssetPath(guid);
             if (Path.GetFileNameWithoutExtension(path) != prefabName) continue;
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-            GameObject go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, SceneManager.GetActiveScene());
+            GameObject go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, sceneToUse);
             if (parent != null) go.transform.SetParent(parent, true);
             return go;
         }
@@ -716,6 +730,150 @@ public static class TutorialLevelBuilder
         return null;
     }
 
+    public static bool PatchExistingTutorialScene()
+    {
+        if (!File.Exists(TargetScenePath)) return false;
+
+        // Mevcut açık sahne kirli olsa bile (örn. MainLevel üzerinde çalışırken) Additive açarak güvenle güncelle.
+        bool alreadyLoaded = false;
+        Scene scene = default;
+        for (int i = 0; i < SceneManager.sceneCount; i++)
+        {
+            Scene s = SceneManager.GetSceneAt(i);
+            if (s.path == TargetScenePath)
+            {
+                scene = s;
+                alreadyLoaded = true;
+                break;
+            }
+        }
+
+        if (!alreadyLoaded)
+            scene = EditorSceneManager.OpenScene(TargetScenePath, OpenSceneMode.Additive);
+
+        TutorialManager tut = null;
+        foreach (GameObject r in scene.GetRootGameObjects())
+        {
+            tut = r.GetComponentInChildren<TutorialManager>(true);
+            if (tut != null) break;
+        }
+        if (tut == null)
+        {
+            if (!alreadyLoaded && scene.IsValid())
+                EditorSceneManager.CloseScene(scene, true);
+            return false;
+        }
+
+        Tilemap map = tut.wallMap != null ? tut.wallMap : FindTilemap(scene, "Walls");
+        if (map == null) map = FindTilemap(scene, "Floor");
+        if (map == null)
+        {
+            if (!alreadyLoaded && scene.IsValid())
+                EditorSceneManager.CloseScene(scene, true);
+            return false;
+        }
+
+        InstallFuseAndRepairInScene(scene, map, tut);
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+
+        if (!alreadyLoaded && scene.IsValid())
+            EditorSceneManager.CloseScene(scene, true);
+
+        Debug.Log("<color=#7CFF8A>[Tutorial]</color> Eğitim sahnesine Yakıt (Fuse) + Yeşil Kapı ve Tamir Bloğu (Heal) eklendi ve kaydedildi.");
+        return true;
+    }
+
+    private static void InstallFuseAndRepairInScene(Scene scene, Tilemap map, TutorialManager tut)
+    {
+        // Eski eğitim fuse/tamir kökünü temizle
+        foreach (GameObject r in scene.GetRootGameObjects())
+            if (r.name == "Tutorial_FuseVeTamir") Object.DestroyImmediate(r);
+
+        GameObject root = new GameObject("Tutorial_FuseVeTamir");
+        SceneManager.MoveGameObjectToScene(root, scene);
+
+        // 1) Dolu Yeşil Fuse Yuvası (Oda B üst duvarı)
+        GameObject srcGo = InstantiatePrefab("FuseYuvasi_Yesil_Dolu", root.transform, scene);
+        if (srcGo == null)
+        {
+            srcGo = new GameObject("FuseYuvasi_Yesil_Dolu");
+            SceneManager.MoveGameObjectToScene(srcGo, scene);
+            srcGo.transform.SetParent(root.transform, false);
+            srcGo.AddComponent<FuelFuseSocket>();
+        }
+        SetPos(srcGo.transform, CellCenter(map, FuseSourceCell));
+        FuelFuseSocket srcSock = srcGo.GetComponent<FuelFuseSocket>();
+        if (srcSock != null)
+        {
+            srcSock.fuelType = FuelType.G;
+            srcSock.startsInstalled = true;
+            srcSock.socketRole = FuseSocketRole.Door;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(srcSock);
+            EditorUtility.SetDirty(srcSock);
+        }
+
+        // 2) Boş Yeşil Fuse Yuvası (B-C kapısının hemen sol-üst duvarı)
+        GameObject dstGo = InstantiatePrefab("FuseYuvasi_Yesil_Bos", root.transform, scene);
+        if (dstGo == null)
+        {
+            dstGo = new GameObject("FuseYuvasi_Yesil_Bos");
+            SceneManager.MoveGameObjectToScene(dstGo, scene);
+            dstGo.transform.SetParent(root.transform, false);
+            dstGo.AddComponent<FuelFuseSocket>();
+        }
+        SetPos(dstGo.transform, CellCenter(map, FuseDoorSocketCell));
+        FuelFuseSocket dstSock = dstGo.GetComponent<FuelFuseSocket>();
+        if (dstSock != null)
+        {
+            dstSock.fuelType = FuelType.G;
+            dstSock.startsInstalled = false;
+            dstSock.socketRole = FuseSocketRole.Door;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(dstSock);
+            EditorUtility.SetDirty(dstSock);
+        }
+
+        // 3) Tamir Bloğu / Heal Tile (Oda D üst duvarı)
+        GameObject repairGo = InstantiatePrefab("TamirTile", root.transform, scene);
+        if (repairGo == null)
+        {
+            repairGo = new GameObject("TamirTile");
+            SceneManager.MoveGameObjectToScene(repairGo, scene);
+            repairGo.transform.SetParent(root.transform, false);
+            repairGo.AddComponent<RepairTile>();
+        }
+        SetPos(repairGo.transform, CellCenter(map, RepairTileCell));
+        RepairTile repair = repairGo.GetComponent<RepairTile>();
+
+        // 4) B-C geçidindeki (Gate 1) kapıyı Yeşil Kapı temasına çevir
+        if (tut.gates != null && tut.gates.Count > 1 && tut.gates[1].cells != null && tut.gates[1].cells.Count > 0)
+        {
+            Vector3 gateCenter = Vector3.zero;
+            foreach (Vector3Int c in tut.gates[1].cells) gateCenter += map.GetCellCenterWorld(c);
+            gateCenter /= tut.gates[1].cells.Count;
+            gateCenter.z = 0f;
+
+            foreach (GameObject r in scene.GetRootGameObjects())
+            {
+                foreach (AutoDoor d in r.GetComponentsInChildren<AutoDoor>(true))
+                {
+                    if (d != null && Vector2.Distance(d.transform.position, gateCenter) <= 1.2f)
+                    {
+                        d.colorTheme = DoorColorTheme.Green;
+                        d.RefreshPreviewNow();
+                        EditorUtility.SetDirty(d);
+                    }
+                }
+            }
+        }
+
+        tut.tutorialSourceSocket = srcSock;
+        tut.tutorialDoorSocket = dstSock;
+        tut.tutorialRepairTile = repair;
+        EditorUtility.SetDirty(tut);
+    }
+
     private static void AddToBuildSettings(string path)
     {
         List<EditorBuildSettingsScene> list = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
@@ -724,6 +882,50 @@ public static class TutorialLevelBuilder
         // Ana menüden hemen sonra gelsin.
         list.Insert(Mathf.Min(1, list.Count), new EditorBuildSettingsScene(path, true));
         EditorBuildSettings.scenes = list.ToArray();
+    }
+}
+
+/// <summary>
+/// Derleme bittiğinde mevcut Tutorial sahnesine Yakıt (Fuse) yuvaları, Yeşil Kapı ve Tamir Bloğu'nu
+/// tek seferlik otomatik ekler (menüden tıklama gerektirmez).
+/// </summary>
+[InitializeOnLoad]
+internal static class TutorialFuseAndHealAutoPatch
+{
+    private const string DoneKey = "ProtocolHuman_TutorialFuseAndHeal_v2";
+
+    static TutorialFuseAndHealAutoPatch()
+    {
+        if (EditorPrefs.GetBool(DoneKey, false)) return;
+        EditorApplication.delayCall += TryRunOnce;
+        EditorSceneManager.sceneOpened += OnSceneOpened;
+        EditorApplication.playModeStateChanged += OnPlayModeChanged;
+    }
+
+    private static void TryRunOnce()
+    {
+        if (EditorPrefs.GetBool(DoneKey, false)) return;
+        if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling) return;
+
+        if (TutorialLevelBuilder.PatchExistingTutorialScene())
+        {
+            EditorPrefs.SetBool(DoneKey, true);
+            EditorSceneManager.sceneOpened -= OnSceneOpened;
+            EditorApplication.playModeStateChanged -= OnPlayModeChanged;
+        }
+    }
+
+    private static void OnPlayModeChanged(PlayModeStateChange state)
+    {
+        if (state == PlayModeStateChange.EnteredEditMode)
+            EditorApplication.delayCall += TryRunOnce;
+    }
+
+    private static void OnSceneOpened(Scene scene, OpenSceneMode mode)
+    {
+        if (EditorPrefs.GetBool(DoneKey, false)) return;
+        if (scene.name != "Tutorial") return;
+        EditorApplication.delayCall += TryRunOnce;
     }
 }
 #endif

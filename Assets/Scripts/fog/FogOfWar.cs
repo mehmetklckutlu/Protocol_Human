@@ -247,7 +247,7 @@ public class FogOfWar : MonoBehaviour
     {
         if (gm == null || blocked == null || !InGrid(cell.x, cell.y)) return;
         Node n = gm.GetNode(cell);
-        blocked[cell.y * w + cell.x] = n == null || !n.isWalkable;
+        blocked[cell.y * w + cell.x] = n == null || !n.isWalkable || n.blocksSight;
         forceRefresh = true;
         hasLastBox = false;
     }
@@ -259,7 +259,7 @@ public class FogOfWar : MonoBehaviour
             for (int y = 0; y < h; y++)
             {
                 Node n = gm.GetNode(new Vector2Int(x, y));
-                blocked[y * w + x] = n == null || !n.isWalkable;
+                blocked[y * w + x] = n == null || !n.isWalkable || n.blocksSight;
             }
         forceRefresh = true;
         hasLastBox = false;
@@ -631,7 +631,7 @@ public class FogOfWar : MonoBehaviour
                 for (int x = box.xMin; x < box.xMax; x++)
                 {
                     int i = y * w + x;
-                    if (!scratch[i] || !blocked[i]) continue;
+                    if (!scratch[i] || !blocked[i] || !gm.IsWall(new Vector2Int(x, y))) continue;
 
                     for (int dy = -1; dy <= 1; dy++)
                         for (int dx = -1; dx <= 1; dx++)
@@ -639,7 +639,7 @@ public class FogOfWar : MonoBehaviour
                             int nx = x + dx, ny = y + dy;
                             if (!InGrid(nx, ny) || HiddenCell(nx, ny)) continue;
                             int j = ny * w + nx;
-                            if (blocked[j] && !scratch[j])
+                            if (blocked[j] && !scratch[j] && gm.IsWall(new Vector2Int(nx, ny)))
                             {
                                 wallReveal.Add(j);
                                 // Karanlıkta duvarın arka sırası, önündeki duvarın ışığını biraz alır.

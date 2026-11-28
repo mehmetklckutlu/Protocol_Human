@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-public enum MenuButtonType { Oyna, Cikis }
+public enum MenuButtonType { Oyna, Cikis, Ayarlar }
 
 [RequireComponent(typeof(SpriteRenderer))]
 public class playButton : MonoBehaviour
@@ -66,6 +66,7 @@ public class playButton : MonoBehaviour
     {
         Sfx.Play("ui_click", 0.7f);
         if (buttonType == MenuButtonType.Oyna) PlayGame();
+        else if (buttonType == MenuButtonType.Ayarlar) SettingsMenu.Toggle();
         else ExitGame();
     }
 

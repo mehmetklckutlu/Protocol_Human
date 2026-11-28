@@ -20,6 +20,15 @@ public class Sfx : MonoBehaviour
     private AudioSource[] pool;
     private int next;
 
+    private class ActiveLoop
+    {
+        public AudioSource src;
+        public float baseVol;
+        public float fadeFactor;
+        public Coroutine routine;
+    }
+    private readonly List<ActiveLoop> activeLoops = new List<ActiveLoop>();
+
     // ------------------------------------------------------------------ ses seviyeleri
 
     /// <summary>Tüm oyunun ses seviyesi (AudioListener).</summary>
@@ -33,7 +42,11 @@ public class Sfx : MonoBehaviour
     public static float Volume
     {
         get => GetPref("SfxVolume", 0.8f);
-        set => SetPref("SfxVolume", value);
+        set
+        {
+            SetPref("SfxVolume", value);
+            if (instance != null) instance.RefreshLoopVolumes();
+        }
     }
 
     /// <summary>Tutorial'daki robot konuşma sesi.</summary>
@@ -141,32 +154,62 @@ public class Sfx : MonoBehaviour
         src.volume = 0f;
         src.time = Random.Range(0f, clip.length * 0.5f);
         src.Play();
-        s.StartCoroutine(s.Fade(src, Mathf.Clamp01(vol * Volume), fadeIn, false));
+
+        ActiveLoop loop = new ActiveLoop { src = src, baseVol = Mathf.Clamp01(vol), fadeFactor = 0f };
+        s.activeLoops.Add(loop);
+        loop.routine = s.StartCoroutine(s.FadeLoop(loop, 1f, fadeIn, false));
         return src;
     }
 
     public static void StopLoop(AudioSource src, float fadeOut = 0.25f)
     {
         if (src == null || instance == null) return;
-        instance.StartCoroutine(instance.Fade(src, 0f, fadeOut, true));
-    }
-
-    private IEnumerator Fade(AudioSource src, float target, float time, bool destroyAtEnd)
-    {
-        float start = src != null ? src.volume : 0f;
-        float t = 0f;
-        while (src != null && t < time)
-        {
-            t += Time.unscaledDeltaTime;
-            src.volume = Mathf.Lerp(start, target, t / Mathf.Max(0.001f, time));
-            yield return null;
-        }
-        if (src == null) yield break;
-        src.volume = target;
-        if (destroyAtEnd)
+        ActiveLoop loop = instance.activeLoops.Find(l => l.src == src);
+        if (loop == null)
         {
             src.Stop();
             Destroy(src);
+            return;
+        }
+        if (loop.routine != null) instance.StopCoroutine(loop.routine);
+        loop.routine = instance.StartCoroutine(instance.FadeLoop(loop, 0f, fadeOut, true));
+    }
+
+    private void RefreshLoopVolumes()
+    {
+        float vol = Volume;
+        for (int i = activeLoops.Count - 1; i >= 0; i--)
+        {
+            ActiveLoop loop = activeLoops[i];
+            if (loop.src == null) { activeLoops.RemoveAt(i); continue; }
+            loop.src.volume = Mathf.Clamp01(loop.baseVol * loop.fadeFactor * vol);
+        }
+    }
+
+    private IEnumerator FadeLoop(ActiveLoop loop, float targetFactor, float time, bool destroyAtEnd)
+    {
+        float startFactor = loop.fadeFactor;
+        float t = 0f;
+        while (loop.src != null && t < time)
+        {
+            t += Time.unscaledDeltaTime;
+            loop.fadeFactor = Mathf.Lerp(startFactor, targetFactor, t / Mathf.Max(0.001f, time));
+            loop.src.volume = Mathf.Clamp01(loop.baseVol * loop.fadeFactor * Volume);
+            yield return null;
+        }
+        loop.routine = null;
+        if (loop.src == null)
+        {
+            activeLoops.Remove(loop);
+            yield break;
+        }
+        loop.fadeFactor = targetFactor;
+        loop.src.volume = Mathf.Clamp01(loop.baseVol * loop.fadeFactor * Volume);
+        if (destroyAtEnd)
+        {
+            activeLoops.Remove(loop);
+            loop.src.Stop();
+            Destroy(loop.src);
         }
     }
 

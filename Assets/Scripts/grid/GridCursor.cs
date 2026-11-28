@@ -141,8 +141,8 @@ public class GridCursor : MonoBehaviour
         CardManager cm = CardManager.Instance;
         HighlightManager hm = HighlightManager.Instance;
 
-        // Menü, ayarlar, oyun sonu, UI üstü
-        if (SettingsMenu.IsOpen || PointerOverUI() || (tm != null && tm.IsGameOver))
+        // Menü, ayarlar, tamir terminali, oyun sonu, UI üstü
+        if (SettingsMenu.IsOpen || ElevatorRepairUI.IsOpen || PointerOverUI() || (tm != null && tm.IsGameOver))
         {
             Set(null, "default");
             return;
@@ -161,10 +161,14 @@ public class GridCursor : MonoBehaviour
             return;
         }
 
-        // Fog: hiç görülmemiş kare işaretlenmez (labirent perdesinin girişi hariç)
+        // Fog: hiç görülmemiş kare işaretlenmez (labirent perdesinin girişi, görünür yakıt yuvası veya tamir bloğu hariç)
         FogOfWar fog = FogOfWar.Instance;
         bool hiddenEntrance = false;
-        if (fog != null && !fog.IsVisible(cell) && !fog.IsExplored(cell))
+        FuelFuseSocket hoveredSocket = FuelFuseSocket.FindAt(cell);
+        bool visibleSocket = hoveredSocket != null && hoveredSocket.IsVisibleToPlayer();
+        RepairTile hoveredRepair = RepairTile.FindAt(cell);
+        bool visibleRepair = hoveredRepair != null && !hoveredRepair.IsUsed && hoveredRepair.IsVisibleToPlayer();
+        if (fog != null && !fog.IsVisible(cell) && !fog.IsExplored(cell) && !visibleSocket && !visibleRepair)
         {
             hiddenEntrance = fog.IsHiddenEntrance(cell);
             if (!hiddenEntrance)
@@ -204,6 +208,30 @@ public class GridCursor : MonoBehaviour
         {
             if (!inCombat) Set("interact", "scan", true);
             else Set("idle", "blocked");      // savaşta hurda aranamaz
+            return;
+        }
+
+        if (ExitElevator.Instance != null && ExitElevator.Instance.ContainsCell(cell))
+        {
+            if (!inCombat) Set(ExitElevator.Instance.IsRepaired ? "move" : "interact", "interact", true);
+            else Set("idle", "blocked");
+            return;
+        }
+
+        FuelFuseSocket socket = FuelFuseSocket.FindAt(cell);
+        if (socket != null)
+        {
+            if (!inCombat && socket.CanToggleNow) Set("interact", "interact", true);
+            else if (inCombat) Set("idle", "blocked");
+            else Set("idle", "default");
+            return;
+        }
+
+        if (hoveredRepair != null && !hoveredRepair.IsUsed)
+        {
+            if (hoveredRepair.CanUseRightNow()) Set("interact", "interact", true);
+            else if (inCombat) Set("idle", "blocked");
+            else Set("idle", "default");
             return;
         }
 

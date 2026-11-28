@@ -46,6 +46,13 @@ public class ScrapUI : MonoBehaviour
     private int lastScrap = int.MinValue;
     private float scrapDeltaUntil;
 
+    // Küçük yakıt envanteri (sadece çantamızda taşınan yakıtlar görünür, yuvaya takınca kaybolur)
+    private GameObject fuelBox;
+    private RectTransform fuelBoxRect;
+    private readonly RectTransform[] fuelSlotRoots = new RectTransform[3];
+    private readonly Image[] fuelSlotAccents = new Image[3];
+    private readonly Image[] fuelSlotIcons = new Image[3];
+
     // CPU paneli
     private GameObject cpuBox;
     private RectTransform cpuRect;
@@ -65,10 +72,18 @@ public class ScrapUI : MonoBehaviour
         instance = this;
         Build();
         ScrapInventory.OnChanged += UpdateCounter;
+        FuelInventory.OnChanged += UpdateFuelCounter;
+        ExitElevator.OnStateChanged += UpdateFuelCounter;
         UpdateCounter();
+        UpdateFuelCounter();
     }
 
-    private void OnDestroy() { ScrapInventory.OnChanged -= UpdateCounter; }
+    private void OnDestroy()
+    {
+        ScrapInventory.OnChanged -= UpdateCounter;
+        FuelInventory.OnChanged -= UpdateFuelCounter;
+        ExitElevator.OnStateChanged -= UpdateFuelCounter;
+    }
 
     private void Update()
     {
@@ -204,6 +219,7 @@ public class ScrapUI : MonoBehaviour
         scaler.matchWidthOrHeight = 0.5f;
 
         BuildScrapPanel(canvasGo.transform);
+        BuildFuelPanel(canvasGo.transform);
         BuildCpuPanel(canvasGo.transform);
         BuildSearchPanel(canvasGo.transform);
         BuildResultPanel(canvasGo.transform);
@@ -357,6 +373,69 @@ public class ScrapUI : MonoBehaviour
         counterText = ArtText(box, "Counter", 34, (Color)HudArt.Amber, TextAlignmentOptions.MidlineLeft, 25, 9, 40, 13);
         scrapDeltaText = ArtText(box, "Delta", 22, (Color)HudArt.Green, TextAlignmentOptions.MidlineRight, 50, 9, 30, 13);
         scrapDeltaText.gameObject.SetActive(false);
+    }
+
+    private void BuildFuelPanel(Transform canvas)
+    {
+        // Kompakt küçük envanter: yalnızca elimizdeki yakıt kadar yuva açılır, boşken tamamen gizlidir.
+        fuelBoxRect = ArtRect(canvas, "FuelInventoryBox", 0, 0, 26, 24);
+        fuelBoxRect.anchoredPosition = new Vector2(24f, -104f);
+        fuelBox = fuelBoxRect.gameObject;
+        Image bg = fuelBox.AddComponent<Image>();
+        bg.sprite = HudArt.Panel(HudArt.CyanMid);
+        bg.type = Image.Type.Sliced;
+        bg.raycastTarget = false;
+
+        for (int i = 0; i < 3; i++)
+        {
+            RectTransform slot = ArtRect(fuelBoxRect, "FuelSlot_" + i, 4f + i * 21f, 3f, 18f, 18f);
+            ArtImage(slot, "Edge", HudArt.Solid, (Color)HudArt.Outline, 0, 0, 18, 18);
+            ArtImage(slot, "Bg", HudArt.Solid, (Color)HudArt.Socket, 1, 1, 16, 16);
+            Image accent = ArtImage(slot, "ColorBar", HudArt.Solid, Color.white, 2, 1, 14, 1);
+            Image ic = ArtImage(slot, "Icon", HudArt.Solid, Color.white, 2, 3, 14, 14);
+            ic.preserveAspect = true;
+
+            fuelSlotRoots[i] = slot;
+            fuelSlotAccents[i] = accent;
+            fuelSlotIcons[i] = ic;
+            slot.gameObject.SetActive(false);
+        }
+
+        fuelBox.SetActive(false);
+    }
+
+    private void UpdateFuelCounter()
+    {
+        if (fuelBox == null) return;
+
+        FuelType[] types = { FuelType.G, FuelType.K, FuelType.E };
+        int shown = 0;
+        for (int i = 0; i < 3; i++)
+        {
+            FuelType ft = types[i];
+            if (!FuelInventory.Has(ft)) continue;
+
+            RectTransform slot = fuelSlotRoots[shown];
+            slot.anchoredPosition = new Vector2((4f + shown * 21f) * HudArt.Px, -3f * HudArt.Px);
+            fuelSlotAccents[shown].color = FuelInventory.GetColor(ft);
+            fuelSlotIcons[shown].sprite = ElevatorArt.GetFuelModel(ft);
+            fuelSlotIcons[shown].color = Color.white;
+            slot.gameObject.SetActive(true);
+            shown++;
+        }
+
+        for (int i = shown; i < 3; i++)
+            fuelSlotRoots[i].gameObject.SetActive(false);
+
+        if (shown == 0)
+        {
+            fuelBox.SetActive(false);
+            return;
+        }
+
+        float artWidth = 8f + shown * 18f + (shown - 1) * 3f;
+        fuelBoxRect.sizeDelta = new Vector2(artWidth * HudArt.Px, 24f * HudArt.Px);
+        fuelBox.SetActive(true);
     }
 
     private void BuildCpuPanel(Transform canvas)

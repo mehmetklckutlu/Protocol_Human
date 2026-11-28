@@ -10,8 +10,8 @@ public class ScrapPile : MonoBehaviour
     [SerializeField, Min(0.1f)] private float searchDuration = 2f;
     [Tooltip("Araştırınca bulunan hurda (aralıktan rastgele).")]
     [SerializeField] private IntRange scrap = new IntRange(2, 5);
-    [Tooltip("Araştırmada blueprint bulma ihtimali (0.1 = %10).")]
-    [SerializeField, Range(0f, 1f)] private float blueprintChance = 0.1f;
+    [Tooltip("Araştırmada blueprint bulma ihtimali (0.25 = %25).")]
+    [SerializeField, Range(0f, 1f)] private float blueprintChance = 0.25f;
     [Tooltip("Bulunabilecek blueprint kartları (rastgele biri seçilir).")]
     [SerializeField] private List<CardData> blueprints = new List<CardData>();
     [Tooltip("Açık: sadece savaş dışında araştırılabilir.")]
@@ -158,19 +158,17 @@ public class ScrapPile : MonoBehaviour
             FloatingText.Spawn(transform.position, "ULASILAMIYOR", new Color(1f, 0.6f, 0.3f));
     }
 
-    private readonly List<CardData> droppedCards = new List<CardData>();
-    private CardData droppedBlueprint;
-
-    /// <summary>Kartı ele verir; el doluysa yığının yerine ganimet olarak bırakır.</summary>
-    private string GiveOrDrop(CardData card, bool isBlueprint)
+    /// <summary>Kartı ele verir; el doluysa (9 kart) değerine yakın hurdaya çevirir.</summary>
+    private string GiveOrSalvage(CardData card, bool isBlueprint, ref int totalScrap)
     {
         string label = (isBlueprint ? "Blueprint: " : "Kart: ") + card.cardName;
         if (CardManager.Instance.AddCard(card))
             return "\n<color=#7CFF8A>" + label + "</color>";
 
-        droppedCards.Add(card);
-        if (isBlueprint) droppedBlueprint = card;
-        return "\n<color=#FF9A55>" + label + " (el dolu, yere bırakıldı)</color>";
+        int salvage = card.RollSalvageScrap();
+        ScrapInventory.Add(salvage);
+        totalScrap += salvage;
+        return "\n<color=#FFC857>" + label + " → +" + salvage + " Hurda (El dolu)</color>";
     }
 
     public void StartSearch()
@@ -216,14 +214,12 @@ public class ScrapPile : MonoBehaviour
         if (blueprints.Count > 0 && CardManager.Instance != null && Random.value < blueprintChance)
         {
             CardData bp = blueprints[Random.Range(0, blueprints.Count)];
-            if (bp != null) extra += GiveOrDrop(bp, true);
+            if (bp != null) extra += GiveOrSalvage(bp, true, ref scrapAmount);
         }
 
         Node n = gm.GetNode(PileCell);
         if (n != null) n.isWalkable = true;
         if (FogOfWar.Instance != null) FogOfWar.Instance.UpdateBlocker(PileCell);
-        if (droppedCards.Count > 0)
-            LootPickup.Spawn(gm.GetWorldPosition(PileCell), 0, droppedCards, droppedBlueprint);
 
         TurnManager.Instance.ClearBusy();
         ui.EndSearch();

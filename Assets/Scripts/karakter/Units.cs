@@ -16,7 +16,7 @@ public class Unit : MonoBehaviour
     public int currentMovement;
 
     [Header("Aksiyon (CPU)")]
-    public int maxCPU = 6;
+    public int maxCPU = 5;
     public int currentCPU;
     [Tooltip("Savaşta her tur başında kazanılan CPU (en fazla Max CPU'ya kadar). Savaş dışında CPU tamamen dolar.")]
     [Min(0)] public int cpuPerTurn = 3;
@@ -31,6 +31,9 @@ public class Unit : MonoBehaviour
     public bool usesCpu = true;
     [Min(1)] public int cardsPerTurn = 1;
     [HideInInspector] public int cardsPlayedThisTurn;
+    [HideInInspector] public int bonusCardsNextTurn;
+    [HideInInspector] public int bonusCardsThisTurn;
+    public int EffectiveCardsPerTurn => cardsPerTurn + bonusCardsThisTurn;
 
     [Header("Durum Etkileri (çalışırken)")]
     public int stunTurns;
@@ -57,12 +60,7 @@ public class Unit : MonoBehaviour
 
     private void Awake()
     {
-        if (isMainDrone)
-        {
-            maxHealth = 160;
-            maxCPU = 6;
-            cpuPerTurn = 3;
-        }
+        // Ana drone değerleri Inspector / DengeTablosu üzerinden yönetilir (Awake'te ezilmez).
         currentHealth = maxHealth;
         if (animator == null) animator = AnimUtil.Find(this);
         mainSpriteRenderer = GetComponent<SpriteRenderer>();
@@ -98,7 +96,11 @@ public class Unit : MonoBehaviour
         bool inCombat = TurnManager.Instance != null && TurnManager.Instance.IsInCombat();
         currentCPU = (usesCpu && inCombat) ? Mathf.Min(maxCPU, currentCPU + cpuPerTurn) : maxCPU;
         currentShield = 0;
+        bonusCardsThisTurn = inCombat ? bonusCardsNextTurn : 0;
+        bonusCardsNextTurn = 0;
         cardsPlayedThisTurn = 0;
+        if (inCombat && bonusCardsThisTurn > 0 && !usesCpu)
+            FloatingText.Spawn(transform.position, EffectiveCardsPerTurn + "x KART!", new Color(0.42f, 1f, 0.92f), 1);
         NotifyUI();
     }
 
@@ -116,6 +118,55 @@ public class Unit : MonoBehaviour
         if (amount > 0) Sfx.Play("cpu_restore", 0.6f, 0.04f, 0.15f);
         currentCPU = Mathf.Min(maxCPU, currentCPU + amount);
         NotifyUI();
+    }
+
+    /// <summary>Birimin canını belirtilen miktarda (maxHealth sınırına kadar) yeniler. Gerçekten yenilenen canı döndürür.</summary>
+    public int Heal(int amount)
+    {
+        if (dead || amount <= 0) return 0;
+        int missing = Mathf.Max(0, maxHealth - currentHealth);
+        int gained = Mathf.Min(missing, amount);
+        if (gained <= 0)
+        {
+            DamageNumber.SpawnHeal(transform.position, 0);
+            return 0;
+        }
+
+        currentHealth += gained;
+        DamageNumber.SpawnHeal(transform.position, gained);
+        Sfx.Play("cpu_restore", 0.72f, 0.03f, 0.05f, 1.18f);
+
+        if (gameObject.activeInHierarchy)
+        {
+            if (hitFlashCoroutine != null) StopCoroutine(hitFlashCoroutine);
+            hitFlashCoroutine = StartCoroutine(HealFlashRoutine());
+        }
+
+        NotifyUI();
+        return gained;
+    }
+
+    private IEnumerator HealFlashRoutine()
+    {
+        Color healColor = new Color(0.45f, 1f, 0.68f, 1f);
+        if (mainSpriteRenderer != null) mainSpriteRenderer.color = healColor;
+        transform.localScale = baseLocalScale * 1.08f;
+
+        float elapsed = 0f;
+        const float duration = 0.22f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            if (mainSpriteRenderer != null)
+                mainSpriteRenderer.color = Color.Lerp(healColor, baseSpriteColor, t);
+            transform.localScale = Vector3.Lerp(baseLocalScale * 1.08f, baseLocalScale, t);
+            yield return null;
+        }
+
+        if (mainSpriteRenderer != null) mainSpriteRenderer.color = baseSpriteColor;
+        transform.localScale = baseLocalScale;
+        hitFlashCoroutine = null;
     }
 
     public void Kill()

@@ -182,6 +182,9 @@ public static class HudArt
     private static readonly string[] PlayRows = { "KK....", "KWK...", "KWWK..", "KWWWK.", "KWWK..", "KWK...", "KK...." };
     private static readonly string[] HomeRows = { "...K...", "..KWK..", ".KWWWK.", "KWWWWWK", ".KW.WK.", ".KW.WK.", ".KKKKK." };
     private static readonly string[] ExitRows = { "KKKK...", "KWWK.K.", "KW.KKWK", "KW.WWWK", "KW.KKWK", "KWWK.K.", "KKKK..." };
+    private static readonly string[] GearRows = { "..K.K..", ".KWKWK.", "KWWKWWK", ".WK.KW.", "KWWKWWK", ".KWKWK.", "..K.K.." };
+    private static readonly string[] PrevRows = { "...KK.", "..KWK.", ".KWWK.", "KWWWK.", ".KWWK.", "..KWK.", "...KK." };
+    private static readonly string[] NextRows = { ".KK...", ".KWK..", ".KWWK.", ".KWWWK", ".KWWK.", ".KWK..", ".KK..." };
 
     public static Sprite SpeakerIcon => Icon("i_spk", SpeakerRows);
     public static Sprite SpeakerMuteIcon => Icon("i_spkm", SpeakerMuteRows);
@@ -189,6 +192,9 @@ public static class HudArt
     public static Sprite PlayIcon => Icon("i_play", PlayRows);
     public static Sprite HomeIcon => Icon("i_home", HomeRows);
     public static Sprite ExitIcon => Icon("i_exit", ExitRows);
+    public static Sprite GearIcon => Icon("i_gear", GearRows);
+    public static Sprite PrevIcon => Icon("i_prev", PrevRows);
+    public static Sprite NextIcon => Icon("i_next", NextRows);
 
     /// <summary>Ayarlar sürgüsü hücresi (6x8): dolu camgöbeği ya da boş.</summary>
     public static Sprite SettingCell(bool on)

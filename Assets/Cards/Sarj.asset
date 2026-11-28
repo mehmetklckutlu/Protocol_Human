@@ -35,6 +35,7 @@ MonoBehaviour:
     max: 0
   cpuRestore: 0
   chargeAll: 1
+  allyExtraCardsNextTurn: 1
   selfDestruct: 0
   blastRadius: 2
   blastDamage:

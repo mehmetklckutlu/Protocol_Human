@@ -3,6 +3,8 @@ using UnityEngine;
 
 public class LootPickup : MonoBehaviour
 {
+    private static readonly List<LootPickup> All = new List<LootPickup>();
+
     private int scrap;
     private List<CardData> cards = new List<CardData>();
     private CardData blueprint;
@@ -12,17 +14,42 @@ public class LootPickup : MonoBehaviour
     private SpriteRenderer icon;
     private bool collected;
 
+    private void OnEnable()
+    {
+        if (!All.Contains(this)) All.Add(this);
+    }
+
+    private void OnDisable()
+    {
+        All.Remove(this);
+    }
+
     public static void Spawn(Vector3 worldPos, int scrap, List<CardData> cards, CardData blueprint)
     {
         if (scrap <= 0 && (cards == null || cards.Count == 0)) return;
         if (GridManager.Instance == null) return;
+
+        Vector2Int targetCell = GridManager.Instance.GetGridPosition(worldPos);
+
+        // Aynı karede zaten toplanmamış bir ganimet varsa üst üste binmesin, içine birleştir.
+        for (int i = 0; i < All.Count; i++)
+        {
+            LootPickup existing = All[i];
+            if (existing != null && !existing.collected && existing.cell == targetCell)
+            {
+                existing.scrap += scrap;
+                if (cards != null) existing.cards.AddRange(cards);
+                if (blueprint != null && existing.blueprint == null) existing.blueprint = blueprint;
+                return;
+            }
+        }
 
         GameObject go = new GameObject("Ganimet");
         LootPickup l = go.AddComponent<LootPickup>();
         l.scrap = scrap;
         if (cards != null) l.cards.AddRange(cards);
         l.blueprint = blueprint;
-        l.cell = GridManager.Instance.GetGridPosition(worldPos);
+        l.cell = targetCell;
         go.transform.position = GridManager.Instance.GetWorldPosition(l.cell);
     }
 
@@ -72,13 +99,9 @@ public class LootPickup : MonoBehaviour
             if (Vector2.Distance(u.transform.position, basePos) < 0.1f) { standing = u; break; }
         }
 
-        // El doluyken alınamayan kartlar: aynı birim üstünde durdukça tekrar denenmez, ayrılıp gelince denenir.
-        if (standing == null) { blockedBy = null; return; }
-        if (standing == blockedBy) return;
+        if (standing == null) return;
         Collect(standing);
     }
-
-    private Unit blockedBy;
 
     private void Collect(Unit by)
     {
@@ -94,29 +117,28 @@ public class LootPickup : MonoBehaviour
             scrap = 0;
         }
 
-        var left = new List<CardData>();
         foreach (CardData c in cards)
         {
-            if (c == null || CardManager.Instance == null) continue;
-            if (!CardManager.Instance.AddCard(c)) { left.Add(c); continue; }
-            bool isBp = c == blueprint;
-            extra += isBp ? "\n<color=#59F2FF>Blueprint: " + c.cardName + "</color>"
-                          : "\n<color=#7CFF8A>Kart: " + c.cardName + "</color>";
-            gotCards++;
+            if (c == null) continue;
+            if (CardManager.Instance != null && CardManager.Instance.AddCard(c))
+            {
+                bool isBp = c == blueprint;
+                extra += isBp ? "\n<color=#59F2FF>Blueprint: " + c.cardName + "</color>"
+                              : "\n<color=#7CFF8A>Kart: " + c.cardName + "</color>";
+                gotCards++;
+            }
+            else
+            {
+                // El doluysa (9 kart): kart değerine yakın hurdaya çevir.
+                int salvage = c.RollSalvageScrap();
+                ScrapInventory.Add(salvage);
+                gotScrap += salvage;
+                extra += "\n<color=#FFC857>" + c.cardName + " → +" + salvage + " Hurda (El dolu)</color>";
+            }
         }
 
-        if (left.Count > 0)
-        {
-            cards = left;
-            if (!cards.Contains(blueprint)) blueprint = null;
-            blockedBy = by;
-            extra += "\n<color=#FF9A55>El dolu (" + CardManager.Instance.MaxHandSize + "), " + left.Count + " kart yerde kaldı</color>";
-        }
-
-        if (gotScrap > 0 || gotCards > 0 || left.Count > 0)
+        if (gotScrap > 0 || gotCards > 0)
             ScrapUI.Instance.ShowLoot(gotScrap, gotCards, extra);
-
-        if (left.Count > 0) return;
 
         collected = true;
         Destroy(gameObject);

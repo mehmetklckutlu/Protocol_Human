@@ -124,10 +124,18 @@ public class GridManager : MonoBehaviour
         return grid[cell.x, cell.y].isWall;
     }
 
+    /// <summary>Duvar veya kapalı kapı gibi görüş/ateş hattını kesen bir kare mi?</summary>
+    public bool BlocksSight(Vector2Int cell)
+    {
+        if (!IsInsideGrid(cell)) return true;
+        Node n = grid[cell.x, cell.y];
+        return n.isWall || n.blocksSight;
+    }
+
     /// <summary>
     /// İki kare arasında görüş hattı var mı? Kare merkezleri arasındaki doğrunun geçtiği her kare kontrol edilir
-    /// (başlangıç ve hedef hariç); araya duvar giriyorsa saldırı yapılamaz.
-    /// Doğru tam bir köşeden geçiyorsa, köşenin iki yanı da duvarsa kesilir; tek yanı duvarsa geçer.
+    /// (başlangıç ve hedef hariç); araya duvar veya kapalı kapı giriyorsa saldırı yapılamaz.
+    /// Doğru tam bir köşeden geçiyorsa, köşenin iki yanı da engelse kesilir; tek yanı engelse geçer.
     /// </summary>
     public bool HasLineOfSight(Vector2Int from, Vector2Int to)
     {
@@ -142,14 +150,14 @@ public class GridManager : MonoBehaviour
             long decision = (long)(1 + 2 * ix) * ny - (long)(1 + 2 * iy) * nx;
             if (decision == 0)
             {
-                if (IsWall(new Vector2Int(x + sx, y)) && IsWall(new Vector2Int(x, y + sy))) return false;
+                if (BlocksSight(new Vector2Int(x + sx, y)) && BlocksSight(new Vector2Int(x, y + sy))) return false;
                 x += sx; y += sy; ix++; iy++;
             }
             else if (decision < 0) { x += sx; ix++; }
             else { y += sy; iy++; }
 
             if (x == to.x && y == to.y) return true;
-            if (IsWall(new Vector2Int(x, y))) return false;
+            if (BlocksSight(new Vector2Int(x, y))) return false;
         }
         return true;
     }

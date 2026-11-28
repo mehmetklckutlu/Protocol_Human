@@ -124,7 +124,13 @@ public static class DengeSimulatoru
 
         foreach (string scene in DengeTablosu.LevelScenes)
         {
+            if (!File.Exists(scene))
+            {
+                Debug.LogWarning("[Denge] Simülasyon sahnesi bulunamadı, atlandı: " + scene);
+                continue;
+            }
             var (groups, piles) = ReadLevel(scene);
+            if (groups.Count == 0) continue;
             sb.AppendLine($"## Kampanya: {Path.GetFileNameWithoutExtension(scene)}");
             sb.AppendLine();
             sb.AppendLine($"{groups.Count} karşılaşma, {groups.Sum(g => g.Length)} düşman, {piles} hurda yığını. Can bir sonraki savaşa taşınır.");

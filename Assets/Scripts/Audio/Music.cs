@@ -44,6 +44,7 @@ public class Music : MonoBehaviour
 
     private const float SceneFade = 2f;        // menü <-> oyun geçişi
     private const float TrackCrossfade = 5f;   // oyun içi parçalar arası geçiş
+    private const float ManualSwitchFade = 0.5f; // ayarlardan manuel parça değiştirme
     private const float TrackVolume = 1f;      // dosyalar zaten dengeli; taban seviye
 
     private static Music instance;
@@ -72,6 +73,36 @@ public class Music : MonoBehaviour
     }
 
     public static string CurrentTrack => instance != null ? instance.current : null;
+    /// <summary>Sadece oyun içinde (Ana Menü dışında) şarkı değiştirilebilir; ana menü müziği sadece ana menüde çalar.</summary>
+    public static bool CanSwitchTracks => instance != null && instance.playlistMode;
+
+    public static int CurrentInGameIndex
+    {
+        get
+        {
+            string t = CurrentTrack;
+            if (string.IsNullOrEmpty(t)) return -1;
+            for (int i = 0; i < InGame.Length; i++)
+                if (InGame[i] == t) return i;
+            return -1;
+        }
+    }
+
+    /// <summary>Ayarlar menüsünden bir sonraki oyun içi şarkıya geçer (Ana Menü'de çalışmaz).</summary>
+    public static void NextTrack() => StepTrack(1);
+
+    /// <summary>Ayarlar menüsünden bir önceki oyun içi şarkıya geçer (Ana Menü'de çalışmaz).</summary>
+    public static void PrevTrack() => StepTrack(-1);
+
+    private static void StepTrack(int delta)
+    {
+        if (instance == null || !instance.playlistMode || InGame.Length == 0) return;
+        int idx = CurrentInGameIndex;
+        if (idx < 0) idx = 0;
+        else idx = (idx + delta + InGame.Length) % InGame.Length;
+
+        instance.StartTrack(InGame[idx], false, ManualSwitchFade);
+    }
 
     public static string CurrentDisplayName
     {
@@ -199,15 +230,17 @@ public class Music : MonoBehaviour
     private IEnumerator FadeRoutine(AudioSource from, AudioSource to, float time)
     {
         advancing = true;
-        float startFrom = from.volume;
+        float initialTarget = TargetVolume();
+        float startFromRatio = initialTarget > 0.0001f ? Mathf.Clamp01(from.volume / initialTarget) : 0f;
         float t = 0f;
         while (t < time)
         {
             t += Time.unscaledDeltaTime;
             float k = Mathf.Clamp01(t / time);
-            // eşit güçlü geçiş: ortada ses düşmez
-            from.volume = startFrom * Mathf.Cos(k * Mathf.PI * 0.5f);
-            to.volume = to.clip != null ? TargetVolume() * Mathf.Sin(k * Mathf.PI * 0.5f) : 0f;
+            float target = TargetVolume();
+            // eşit güçlü geçiş: ortada ses düşmez, Ayarlar > Müzik değişikliği her iki parçaya da anında yansır
+            from.volume = target * startFromRatio * Mathf.Cos(k * Mathf.PI * 0.5f);
+            to.volume = to.clip != null ? target * Mathf.Sin(k * Mathf.PI * 0.5f) : 0f;
             yield return null;
         }
         from.Stop();

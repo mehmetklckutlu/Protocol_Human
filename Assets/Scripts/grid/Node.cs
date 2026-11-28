@@ -7,6 +7,8 @@ public class Node
     public bool isWalkable;
     /// <summary>Duvar karesi: görüş hattını (saldırıları) keser. Hurda yığını / varil gibi engeller kesmez.</summary>
     public bool isWall;
+    /// <summary>Görüşü ve ateş hattını kesen ama yürümeye açık engel (örn. kapalı otomatik kapı).</summary>
+    public bool blocksSight;
 
     public int gCost;
     public int hCost;
