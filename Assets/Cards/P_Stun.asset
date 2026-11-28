@@ -18,21 +18,19 @@ MonoBehaviour:
   description: 
   cpuCost: 1
   scrapCost: 0
+  strongCard: 0
   damage:
     min: 12
     max: 16
   range: 1
   hitChance: 1
   critChance: 0.1
-  stunChance: 0.75
+  stunChance: 0.5
   stunTurns: 1
   shield:
     min: 0
     max: 0
   tauntTurns: 0
-  heal:
-    min: 0
-    max: 0
   cpuRestore: 0
   chargeAll: 0
   selfDestruct: 0
