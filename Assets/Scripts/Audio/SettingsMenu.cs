@@ -341,13 +341,6 @@ public class SettingsMenu : MonoBehaviour
         bg.type = Image.Type.Sliced;
         Button b = rt.gameObject.AddComponent<Button>();
         b.targetGraphic = bg;
-        ColorBlock cb = b.colors;
-        cb.normalColor = Color.white;
-        cb.highlightedColor = new Color(1.35f, 1.35f, 1.35f, 1f);
-        cb.pressedColor = new Color(0.75f, 0.75f, 0.75f, 1f);
-        cb.selectedColor = Color.white;
-        cb.fadeDuration = 0.06f;
-        b.colors = cb;
         b.onClick.AddListener(onClick);
 
         // ikon + yazı ortada, yan yana
@@ -368,7 +361,8 @@ public class SettingsMenu : MonoBehaviour
         TMP_Text t = Text(content, label, fontSize, (Color)textCol, TextAlignmentOptions.Center, 0f, 0f, 10f, 10f);
         t.textWrappingMode = TextWrappingModes.NoWrap;
 
-        HoverSound(rt.gameObject);
+        // Üstüne gelince ses + parlayan çerçeve, basınca koyulaşma
+        HudButtonFx.Attach(rt.gameObject, border, fill);
         return b;
     }
 

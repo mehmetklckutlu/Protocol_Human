@@ -96,6 +96,10 @@ public class SubtitleBox : MonoBehaviour
         if (!Mathf.Approximately(p.y, y))
             root.anchoredPosition = new Vector2(0f, Mathf.Lerp(p.y, y, Mathf.Clamp01(Time.unscaledDeltaTime * 12f)));
 
+        // Bir kartın üstüne gelinince kart yükselip kutunun altında kalmasın: kutu solar.
+        if (!fading) group.alpha = Mathf.MoveTowards(group.alpha, CardView.HoveredCard != null ? 0.15f : 1f,
+                                                     Time.unscaledDeltaTime * 6f);
+
         if (SettingsMenu.IsOpen) return;
         if (Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space) ||
             Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
@@ -202,14 +206,18 @@ public class SubtitleBox : MonoBehaviour
         bodyText.ForceMeshUpdate();
     }
 
+    private bool fading;
+
     private IEnumerator Fade(float from, float to, float dur)
     {
+        fading = true;
         for (float t = 0f; t < dur; t += Time.unscaledDeltaTime)
         {
             group.alpha = Mathf.Lerp(from, to, t / dur);
             yield return null;
         }
         group.alpha = to;
+        fading = false;
     }
 
     private static void PlayVoiceFor(TMP_TextInfo info, int from, int to, float pitch)

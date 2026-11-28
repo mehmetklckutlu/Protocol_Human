@@ -136,13 +136,6 @@ public static class HudUI
 
         UnityEngine.UI.Button b = rt.gameObject.AddComponent<UnityEngine.UI.Button>();
         b.targetGraphic = bg;
-        ColorBlock cb = b.colors;
-        cb.normalColor = Color.white;
-        cb.highlightedColor = new Color(1.35f, 1.35f, 1.35f, 1f);
-        cb.pressedColor = new Color(0.75f, 0.75f, 0.75f, 1f);
-        cb.selectedColor = Color.white;
-        cb.fadeDuration = 0.06f;
-        b.colors = cb;
         if (onClick != null) b.onClick.AddListener(onClick);
 
         labelText = Text(rt, "Label", label, fontSize, textColor, TextAlignmentOptions.Center, fontSize * 0.6f);
@@ -150,10 +143,8 @@ public static class HudUI
         labelText.fontStyle = FontStyles.Bold;
         Stretch(labelText.rectTransform, 14f, 14f, 6f, 6f);
 
-        EventTrigger et = rt.gameObject.AddComponent<EventTrigger>();
-        EventTrigger.Entry e = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
-        e.callback.AddListener(_ => Sfx.Play("ui_hover", 0.3f));
-        et.triggers.Add(e);
+        // Üstüne gelince ses + parlama, basınca koyulaşma
+        HudButtonFx.Attach(rt.gameObject, border, fill);
         return b;
     }
 
@@ -161,25 +152,8 @@ public static class HudUI
     public static void RestyleButton(GameObject buttonGo, Color32 border, Color32 fill)
     {
         if (buttonGo == null) return;
-        Image img = buttonGo.GetComponent<Image>();
-        if (img != null)
-        {
-            img.sprite = HudArt.Panel(border, fill);
-            img.type = Image.Type.Sliced;
-            img.color = Color.white;
-        }
-        UnityEngine.UI.Button btn = buttonGo.GetComponent<UnityEngine.UI.Button>();
-        if (btn != null)
-        {
-            ColorBlock cb = btn.colors;
-            cb.normalColor = Color.white;
-            cb.highlightedColor = new Color(1.35f, 1.35f, 1.35f, 1f);
-            cb.pressedColor = new Color(0.75f, 0.75f, 0.75f, 1f);
-            cb.selectedColor = Color.white;
-            cb.fadeDuration = 0.06f;
-            btn.colors = cb;
-        }
         foreach (Outline o in buttonGo.GetComponents<Outline>()) Object.Destroy(o);
+        HudButtonFx.Attach(buttonGo, border, fill);
     }
 }
 

@@ -51,7 +51,9 @@ public class CardHandUI : MonoBehaviour
         if (layout != null) layout.enabled = false;
 
         var canvasRt = rt.GetComponentInParent<Canvas>().rootCanvas.transform as RectTransform;
-        float available = Mathf.Max(400f, canvasRt.rect.width - sideMargin * 2f);
+        // Solda CPU paneli, sağda Turu Bitir butonu var; büyütülmüş el bunların altına girmesin.
+        float margin = Mathf.Max(sideMargin, 440f);
+        float available = Mathf.Max(400f, canvasRt.rect.width - margin * 2f);
         float cardW = ((RectTransform)cardPrefab.transform).rect.width * cardScale;
 
         float step = cardW * overlap;

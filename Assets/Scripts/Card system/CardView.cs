@@ -157,9 +157,14 @@ public class CardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
         Image newBodyImg = bodyGo.GetComponent<Image>();
         newBodyImg.raycastTarget = false;
 
+        // Kökteki eski arka plan sadece tıklama alanı olarak kalır: tamamen saydam olmalı.
+        // (0.002 alfa koyu arka planda gri bir dikdörtgen olarak görünüyordu; kartlar yelpaze olup
+        // döndüğünden beri bu dikdörtgen kartın arkasından taşıyordu.) Alfa 0'da da tıklama çalışır.
+        Image rootImg = GetComponent<Image>();
+        if (rootImg != null) rootImg.color = new Color(0f, 0f, 0f, 0f);
         if (background != null)
         {
-            background.color = new Color(1f, 1f, 1f, 0.002f);
+            background.color = new Color(0f, 0f, 0f, 0f);
             background = newBodyImg;
         }
 
