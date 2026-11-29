@@ -227,7 +227,7 @@ public class EnemyAI : MonoBehaviour
         {
             myUnit.stunTurns--;
             FloatingText.Spawn(transform.position, "STUN", new Color(1f, 0.9f, 0.3f));
-            yield return new WaitForSeconds(0.8f);
+            yield return CombatSpeed.Wait(1.25f);
             yield break;
         }
 
@@ -252,7 +252,7 @@ public class EnemyAI : MonoBehaviour
                 int dmg = attackDamage.Roll();
                 target.TakeDamage(dmg, false, attackDamage.Normalize(dmg));
                 hasAttackedThisTurn = true;
-                yield return new WaitForSeconds(0.75f);
+                yield return CombatSpeed.Wait(1.4f);
             }
             else if (!canHit)
             {
@@ -264,6 +264,8 @@ public class EnemyAI : MonoBehaviour
                     Debug.Log($"<color=cyan>{gameObject.name} Dash yaptı (Hareket Yeniledi)!</color>");
                     myUnit.UseCPU(1);
                     myUnit.currentMovement = myUnit.maxMovement;
+                    FloatingText.Spawn(transform.position, "DASH", new Color(0.45f, 0.95f, 1f));
+                    yield return CombatSpeed.Wait(0.55f);
                 }
                 else if (!hasMovedThisTurn)
                 {
@@ -274,10 +276,9 @@ public class EnemyAI : MonoBehaviour
                 if (path.Count > myUnit.currentMovement) path = path.GetRange(0, myUnit.currentMovement);
                 if (path.Count == 0) break;
 
-                // Oyuncu drone'larıyla birebir aynı sabit hızlı XY bütçe hareketi (Z ekseni yavaşlaması ve kare arası duraksama yok)
+                // Savaş hızı (1x / 2x / 4x) ile ölçeklenen sabit hızlı XY bütçe hareketi
                 int stepsMoved = 0;
                 float budget = 0f;
-                float effSpeed = Mathf.Max(moveSpeed, 10f);
 
                 foreach (Node node in path)
                 {
@@ -304,7 +305,7 @@ public class EnemyAI : MonoBehaviour
                             budget = 0f;
                         }
                         yield return null;
-                        budget += effSpeed * Time.deltaTime;
+                        budget += CombatSpeed.CombatMoveSpeed * Time.deltaTime;
                     }
 
                     currentPos = node.gridPosition;
@@ -315,6 +316,10 @@ public class EnemyAI : MonoBehaviour
                 }
 
                 if (stepsMoved == 0) break;
+
+                // Yürüyüp menzile girdiyse saldırmadan önce hamlenin okunabilmesi için kısa duraklama
+                if (myUnit.currentCPU > 0 && !hasAttackedThisTurn && target != null && CanHit(currentPos, targetPos))
+                    yield return CombatSpeed.Wait(0.5f);
             }
             else
             {
@@ -322,6 +327,6 @@ public class EnemyAI : MonoBehaviour
             }
         }
 
-        yield return new WaitForSeconds(0.5f);
+        yield return CombatSpeed.Wait(0.95f);
     }
 }

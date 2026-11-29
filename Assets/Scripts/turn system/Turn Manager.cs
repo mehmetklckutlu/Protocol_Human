@@ -238,8 +238,9 @@ public class TurnManager : MonoBehaviour
     public IEnumerator ShowEnemyAlert()
     {
         if (enemyAlertUI != null) enemyAlertUI.SetActive(false);
-        HudBanner.Show("DÜŞMAN HAREKETİ", HudArt.Red, 1.5f, "Bir drone seni fark etti");
-        yield return new WaitForSeconds(1.5f);
+        float dur = Mathf.Clamp(CombatSpeed.ScaleDuration(1.8f), 0.7f, 1.8f);
+        HudBanner.Show("DÜŞMAN HAREKETİ", HudArt.Red, dur, "Bir drone seni fark etti");
+        yield return CombatSpeed.Wait(1.8f);
     }
 
     private IEnumerator ShowRoundEndRoutine()
@@ -247,8 +248,9 @@ public class TurnManager : MonoBehaviour
         if (roundEndUI != null) roundEndUI.SetActive(false);
         if (IsInCombat())
         {
-            HudBanner.Show("TUR BİTTİ", HudArt.Amber, 1.5f);
-            yield return new WaitForSeconds(1.5f);
+            float dur = Mathf.Clamp(CombatSpeed.ScaleDuration(2.0f), 0.65f, 2.0f);
+            HudBanner.Show("TUR BİTTİ", HudArt.Amber, dur);
+            yield return CombatSpeed.Wait(2.0f);
         }
     }
 
@@ -398,7 +400,7 @@ public class TurnManager : MonoBehaviour
                     TurnOrderUI.Instance.SetActiveUnit(enemy);
 
                 FocusTurnOn(enemy, false);
-                yield return new WaitForSeconds(0.5f);
+                yield return CombatSpeed.Wait(1.0f);
 
                 yield return StartCoroutine(ai.TakeTurnRoutine());
             }

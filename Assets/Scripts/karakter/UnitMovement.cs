@@ -313,7 +313,8 @@ public class UnitMovement : MonoBehaviour
                     budget = 0f;
                 }
                 yield return null;
-                budget += moveSpeed * Time.deltaTime;
+                float stepSpeed = combatMove ? CombatSpeed.CombatMoveSpeed : moveSpeed;
+                budget += stepSpeed * Time.deltaTime;
             }
 
             CurrentGridPosition = node.gridPosition;

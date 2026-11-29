@@ -42,6 +42,7 @@ public class SettingsMenu : MonoBehaviour
     private float timeScaleBeforeOpen = 1f;
     private TMP_Text nowPlaying;
     private readonly List<RectTransform> eqBars = new List<RectTransform>();
+    private readonly Dictionary<int, (Image bg, TMP_Text label)> speedButtons = new Dictionary<int, (Image, TMP_Text)>();
 
     // Susturmadan önceki değerler (tekrar açınca geri gelsin)
     private readonly Dictionary<string, float> beforeMute = new Dictionary<string, float>();
@@ -115,6 +116,7 @@ public class SettingsMenu : MonoBehaviour
         timeScaleBeforeOpen = Time.timeScale;
         Time.timeScale = 0f;
         if (nowPlaying != null) nowPlaying.text = Music.CurrentDisplayName;
+        RefreshCombatSpeedButtons();
         panelRoot.SetActive(true);
         Sfx.Play("dialog_open", 0.6f);
     }
@@ -223,7 +225,12 @@ public class SettingsMenu : MonoBehaviour
             Sfx.Play("ui_click", 0.55f);
             if (nowPlaying != null) nowPlaying.text = Music.CurrentDisplayName;
         });
-        y -= 48f + 28f;
+        y -= 48f + 22f;
+
+        // ---- oynanış: savaş hızı (1x / 2x / 4x) ----
+        Section(ref y, "OYNANIŞ", RuntimeArt.CpuIcon);
+        CombatSpeedRow(ref y);
+        y -= 18f;
 
         // ---- butonlar ----
         float full = hw - 12f;
@@ -356,6 +363,90 @@ public class SettingsMenu : MonoBehaviour
         });
 
         y -= 56f;
+    }
+
+    private void CombatSpeedRow(ref float y)
+    {
+        float hw = PanelW - 2 * Pad;
+        RectTransform row = NewRect(box, "CombatSpeed Row");
+        Place(row, Pad, y + 6f, hw, 52f);
+        Image rowBg = row.gameObject.AddComponent<Image>();
+        rowBg.sprite = HudArt.Solid;
+        rowBg.color = new Color(RowHover.r, RowHover.g, RowHover.b, 0f);
+        Image hoverBar = Img(row, "HoverBar", HudArt.Solid, Amber, 0f, 0f, 5f, 52f);
+        hoverBar.gameObject.SetActive(false);
+
+        Image ic = Img(row, "SpeedIcon", RuntimeArt.CpuIcon, Cyan, 16f, -12f, 28f, 28f);
+        ic.preserveAspect = true;
+        Text(row, "Savaş Hızı", 24, TextColor, TextAlignmentOptions.MidlineLeft, 58f, 0f, 230f, 52f);
+
+        // 1x / 2x / 4x seçim butonları (sürgüyle aynı sağ hizada)
+        speedButtons.Clear();
+        const float btnW = 94f;
+        const float btnH = 38f;
+        const float gap = 14f;
+        float startX = 300f;
+
+        for (int i = 0; i < CombatSpeed.AllowedLevels.Length; i++)
+        {
+            int speed = CombatSpeed.AllowedLevels[i];
+            float bx = startX + i * (btnW + gap);
+
+            RectTransform brt = NewRect(row, "Speed_" + speed + "x");
+            Place(brt, bx, -7f, btnW, btnH);
+            Image bg = brt.gameObject.AddComponent<Image>();
+            bg.type = Image.Type.Sliced;
+
+            Button btn = brt.gameObject.AddComponent<Button>();
+            btn.targetGraphic = bg;
+            btn.transition = Selectable.Transition.None;
+            btn.onClick.AddListener(() =>
+            {
+                CombatSpeed.Level = speed;
+                RefreshCombatSpeedButtons();
+                Sfx.Play("ui_click", 0.55f);
+            });
+
+            TMP_Text lbl = Text(brt, speed + "x", 22, TextColor, TextAlignmentOptions.Center, 0f, 0f, btnW, btnH);
+            lbl.fontStyle = FontStyles.Bold;
+            HoverSound(brt.gameObject);
+
+            speedButtons[speed] = (bg, lbl);
+        }
+
+        RefreshCombatSpeedButtons();
+
+        EventTrigger et = row.gameObject.AddComponent<EventTrigger>();
+        AddTrigger(et, EventTriggerType.PointerEnter, () =>
+        {
+            rowBg.color = RowHover;
+            hoverBar.gameObject.SetActive(true);
+            Sfx.Play("ui_hover", 0.25f, 0.06f, 0.06f);
+        });
+        AddTrigger(et, EventTriggerType.PointerExit, () =>
+        {
+            rowBg.color = new Color(RowHover.r, RowHover.g, RowHover.b, 0f);
+            hoverBar.gameObject.SetActive(false);
+        });
+
+        y -= 58f;
+    }
+
+    private void RefreshCombatSpeedButtons()
+    {
+        int active = CombatSpeed.Level;
+        foreach (KeyValuePair<int, (Image bg, TMP_Text label)> kv in speedButtons)
+        {
+            bool selected = kv.Key == active;
+            if (kv.Value.bg != null)
+            {
+                kv.Value.bg.sprite = selected
+                    ? HudArt.Panel(HudArt.Cyan, new Color32(16, 78, 98, 255))
+                    : HudArt.Panel(HudArt.Outline, new Color32(10, 22, 30, 255));
+            }
+            if (kv.Value.label != null)
+                kv.Value.label.color = selected ? new Color32(235, 255, 255, 255) : DimText;
+        }
     }
 
     private GameObject MakeTrackSwitchButton(string name, Sprite icon, float x, float y, float w, float h, UnityEngine.Events.UnityAction onClick)

@@ -526,24 +526,38 @@ public class CardManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Dost drone'lar turda sadece kart hakları kadar (1) kart oynar; hakkı bitince sıra kısa bir beklemeden sonra
-    /// otomatik geçer. Kendini patlatan drone ölür, sırayı TurnManager zaten geçirir.
+    /// Kart oynandıktan sonraki savaş temposu:
+    /// - Dost drone'un kart hakkı bittiyse kısa beklemeden sonra sıra otomatik geçer.
+    /// - Diğer durumlarda saldırı/etki animasyonunun okunması için savaş hızına ölçekli kısa hamle beklemesi uygulanır.
     /// </summary>
     private void AfterCardPlayed(Unit unit)
     {
-        if (unit == null || unit.usesCpu || unit.IsDead) return;
-        if (unit.cardsPlayedThisTurn < unit.EffectiveCardsPerTurn) return;
-
         TurnManager tm = TurnManager.Instance;
-        if (tm == null || !tm.IsInCombat() || tm.CurrentPlayerUnit != unit) return;
-        StartCoroutine(AutoEndAllyTurn(unit));
+        if (unit == null || unit.IsDead || tm == null || !tm.IsInCombat() || tm.IsGameOver) return;
+
+        if (!unit.usesCpu && unit.cardsPlayedThisTurn >= unit.EffectiveCardsPerTurn && tm.CurrentPlayerUnit == unit)
+        {
+            StartCoroutine(AutoEndAllyTurn(unit));
+            return;
+        }
+
+        StartCoroutine(CombatActionBeat(0.55f));
+    }
+
+    private IEnumerator CombatActionBeat(float baseSeconds)
+    {
+        TurnManager tm = TurnManager.Instance;
+        if (tm == null || !tm.IsInCombat() || tm.IsGameOver) yield break;
+        tm.SetBusy();
+        yield return CombatSpeed.Wait(baseSeconds);
+        tm.ClearBusy();
     }
 
     private IEnumerator AutoEndAllyTurn(Unit unit)
     {
         TurnManager tm = TurnManager.Instance;
         tm.SetBusy();
-        yield return new WaitForSeconds(allyAutoEndDelay);
+        yield return CombatSpeed.Wait(Mathf.Max(0.2f, allyAutoEndDelay) * 1.9f);
         tm.ClearBusy();
 
         if (tm.IsGameOver) yield break;
@@ -595,6 +609,7 @@ public class CardManager : MonoBehaviour
         }
 
         NotifyHandChanged();
+        AfterCardPlayed(caster);
     }
 
     private bool IsOccupied(Vector2Int cell)
