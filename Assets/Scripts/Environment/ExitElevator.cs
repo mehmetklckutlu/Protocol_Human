@@ -274,6 +274,7 @@ public class ExitElevator : MonoBehaviour
         if (hover && !IsRepaired && Input.GetMouseButtonDown(0))
         {
             if (CardManager.Instance != null && CardManager.Instance.BlocksMapInput) return;
+            if (DialogState.Active) return; // Bilgi kutusu geçilmeden etkileşim/hareket yok
             OnClicked();
         }
     }

@@ -43,6 +43,7 @@ public class UnitMovement : MonoBehaviour
         if (TurnManager.Instance == null || GridManager.Instance == null || !myUnit.isPlayerOwned || myUnit.IsDead)
             return;
         if (SettingsMenu.IsOpen || ElevatorRepairUI.IsOpen) return; // Ayarlar/tamir ekranı açıkken haritaya tıklanmasın
+        if (DialogState.Active) return; // Tutorial / ara sahne bilgi kutusu geçilmeden drone hareket edemez
         bool inCombat = TurnManager.Instance.IsInCombat();
         bool isCardTargeting = CardManager.Instance != null && CardManager.Instance.IsTargeting;
         bool blocksMapInput = CardManager.Instance != null && CardManager.Instance.BlocksMapInput;
@@ -216,6 +217,7 @@ public class UnitMovement : MonoBehaviour
     public bool TryMoveNextTo(Vector2Int target, System.Action onArrive)
     {
         if (!enabled) return false;
+        if (DialogState.Active) return false; // Bilgi kutusu açıkken (hurda, yakıt vb. tıklamalarıyla da) hareket yok
         bool inCombat = TurnManager.Instance != null && TurnManager.Instance.IsInCombat();
         if (inCombat && isMoving) return false;
         if (!inCombat) myUnit.currentMovement = myUnit.maxMovement;

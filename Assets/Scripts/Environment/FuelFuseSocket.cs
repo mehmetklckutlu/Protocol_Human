@@ -39,6 +39,16 @@ public class FuelFuseSocket : MonoBehaviour
     [Tooltip("Auto: Elevators altındaysa asansör yuvası, diğer yerlerde kapı/harita yuvası olur.")]
     public FuseSocketRole socketRole = FuseSocketRole.Auto;
 
+    [Header("Takılıyken Yanıp Sönme")]
+    [Tooltip("Yakıt takılıyken yuva kendi renginde yanıp söner.")]
+    public bool installedBlink = true;
+    [Tooltip("Saniyedeki yanıp sönme sayısı.")]
+    [Range(0.2f, 6f)] public float blinkSpeed = 1.5f;
+    [Tooltip("Yanıkken yuvanın ne kadar renge boyanacağı (0 = hiç, 1 = tamamen yakıt rengi).")]
+    [Range(0f, 1f)] public float blinkStrength = 0.6f;
+    [Tooltip("Yakıt takıldığı an yapılan hızlı parlama süresi (saniye).")]
+    [Range(0f, 3f)] public float insertFlashTime = 1.0f;
+
     public Vector2Int Cell { get; private set; }
     public bool IsInstalled { get; private set; }
     public bool HasResolvedCell { get; private set; }
@@ -66,6 +76,7 @@ public class FuelFuseSocket : MonoBehaviour
     // Edit Mode görsel önizleme (kaydedilmez)
     private GameObject editorPreviewRoot;
     private bool editorPreviewDirty;
+    private float insertFlashUntil;
 
     public static bool HasAnyElevatorSocket()
     {
@@ -324,8 +335,14 @@ public class FuelFuseSocket : MonoBehaviour
             glowSr.enabled = showGlow;
             if (showGlow)
             {
-                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * (hasInBag ? 5.5f : 2.5f));
-                float alpha = IsInstalled ? Mathf.Lerp(0.16f, 0.30f, pulse) : Mathf.Lerp(0.22f, 0.55f, pulse);
+                float alpha;
+                if (IsInstalled && installedBlink)
+                    alpha = Mathf.Lerp(0.05f, 0.75f, InstalledBlink01());
+                else
+                {
+                    float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * (hasInBag ? 5.5f : 2.5f));
+                    alpha = IsInstalled ? Mathf.Lerp(0.16f, 0.30f, pulse) : Mathf.Lerp(0.22f, 0.55f, pulse);
+                }
                 glowSr.color = new Color(col.r, col.g, col.b, alpha);
             }
         }
@@ -338,6 +355,8 @@ public class FuelFuseSocket : MonoBehaviour
         if (pedestalSr != null)
         {
             if (hover) pedestalSr.color = Color.Lerp(Color.white, col, 0.35f);
+            else if (IsInstalled && installedBlink && visible)
+                pedestalSr.color = Color.Lerp(Color.white, col, InstalledBlink01() * blinkStrength);
             else if (hasInBag)
             {
                 float p = 0.5f + 0.5f * Mathf.Sin(Time.time * 4.5f);
@@ -349,6 +368,7 @@ public class FuelFuseSocket : MonoBehaviour
         if (hover && Input.GetMouseButtonDown(0))
         {
             if (CardManager.Instance != null && CardManager.Instance.BlocksMapInput) return;
+            if (DialogState.Active) return; // Bilgi kutusu geçilmeden etkileşim/hareket yok
             OnClicked();
         }
     }
@@ -414,6 +434,7 @@ public class FuelFuseSocket : MonoBehaviour
         if (!FuelInventory.TryConsume(fuelType)) return;
 
         IsInstalled = true;
+        insertFlashUntil = Time.time + insertFlashTime;
         RefreshVisuals();
         Sfx.Play("cpu_restore", 0.8f, 0.02f, 0.05f, 1.05f);
         Sfx.Play("gate_open", 0.4f, 0.02f, 0.05f, 1.35f);
@@ -422,6 +443,16 @@ public class FuelFuseSocket : MonoBehaviour
 
         OnAnyChanged?.Invoke(this);
         if (IsElevatorSocket && ExitElevator.Instance != null) ExitElevator.Instance.NotifySocketUpdated();
+    }
+
+    /// <summary>Takılı yuvanın yanıp sönme değeri (0 = sönük, 1 = tam yanık). Takıldığı an kısa süre hızlı çakar.</summary>
+    private float InstalledBlink01()
+    {
+        bool flashing = Time.time < insertFlashUntil;
+        float speed = flashing ? Mathf.Max(blinkSpeed, 1f) * 4f : blinkSpeed;
+        float s = Mathf.Sin(Time.time * speed * Mathf.PI * 2f);
+        // Yumuşak sinüs yerine belirgin "yan-sön": değeri kenarlara doğru sıkıştır.
+        return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(s * 1.6f * 0.5f + 0.5f));
     }
 
     private void RefreshVisuals()

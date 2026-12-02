@@ -10193,8 +10193,9 @@ MonoBehaviour:
   cardPrefab: {fileID: 3294872914030700062, guid: 574f9382eedccb14bb35de2899f7a6d9, type: 3}
   sideMargin: 270
   cardScale: 1.3
-  overlap: 0.78
-  bottomLift: 44
+  overlap: 0.7
+  hiddenFraction: 0.5
+  yukseklikAyari: 85
 --- !u!1 &1165805061
 GameObject:
   m_ObjectHideFlags: 0

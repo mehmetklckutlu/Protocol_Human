@@ -90,7 +90,7 @@ public class ScrapPile : MonoBehaviour
             body.color = Color.Lerp(baseColor, highlightColor, pulse);
         }
 
-        if (hover && Input.GetMouseButtonDown(0) && !SettingsMenu.IsOpen)
+        if (hover && Input.GetMouseButtonDown(0) && !SettingsMenu.IsOpen && !DialogState.Active)
         {
             if (CardManager.Instance != null && CardManager.Instance.BlocksMapInput) return;
             OnClicked();

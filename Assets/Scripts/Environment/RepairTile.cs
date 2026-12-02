@@ -198,6 +198,7 @@ public class RepairTile : MonoBehaviour
         if (hover && Input.GetMouseButtonDown(0))
         {
             if (CardManager.Instance != null && CardManager.Instance.BlocksMapInput) return;
+            if (DialogState.Active) return; // Bilgi kutusu geçilmeden tamire gidilmesin
             OnClicked();
         }
     }

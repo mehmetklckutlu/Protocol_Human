@@ -15,13 +15,19 @@ public class CardHandUI : MonoBehaviour
     [SerializeField, Range(0.8f, 1.8f)] private float cardScale = 1.3f;
     [Tooltip("Kart merkezleri arası mesafe, kart genişliğine oranla. 1'den küçükse kartlar iç içe geçer.")]
     [SerializeField, Range(0.5f, 1.1f)] private float overlap = 0.78f;
-    [Tooltip("Kartların ekranın altından ne kadar yukarıda duracağı (büyütülmüş kartların altı ekrandan taşmasın).")]
-    [SerializeField] private float bottomLift = 44f;
+    [Tooltip("Savaşta kartın ne kadarı ekranın altında gizli dursun (0.5 = yarısı). Üstüne gelince kart tamamen yukarı kalkar.")]
+    [SerializeField, Range(0.1f, 0.8f)] private float hiddenFraction = 0.5f;
+    [Tooltip("Kartları elle yukarı (+) / aşağı (-) kaydırır. Oyun açıkken değiştirince anında görünür.")]
+    [SerializeField, Range(-300f, 300f)] private float yukseklikAyari = 0f;
+    [Tooltip("Seçili / üstüne gelinen kartın altında kalan boşluğun ne kadarı kalsın (0.5 = yarısı, 1 = hepsi).")]
+    [SerializeField, Range(0f, 1f)] private float seciliAltBosluk = 0.5f;
 
     private int lastCount = -1;
     private bool wasInCombat = false;
     private readonly List<CardView> pool = new List<CardView>();
     private bool cleanedInitialChildren = false;
+    private List<CardView> activeViews = new List<CardView>();
+    private string lastLayoutKey;
 
     private void Start()
     {
@@ -58,6 +64,17 @@ public class CardHandUI : MonoBehaviour
         float available = Mathf.Max(400f, canvasRt.rect.width - margin * 2f);
         float cardW = ((RectTransform)cardPrefab.transform).rect.width * cardScale;
 
+        float cardH = ((RectTransform)cardPrefab.transform).rect.height * cardScale;
+
+        // Kartlar ekranın altına yarı gömülü dursun: kart tabanını ekranın alt kenarının
+        // (hiddenFraction * kart boyu) kadar altına yerleştir.
+        Vector3[] canvasCorners = new Vector3[4];
+        canvasRt.GetWorldCorners(canvasCorners);
+        float screenBottomLocalY = rt.InverseTransformPoint(canvasCorners[0]).y;
+        // Sahnede eski kayıt yüzünden 0 kalmışsa varsayılan yarıyı kullan.
+        float hidden = hiddenFraction > 0.01f ? hiddenFraction : 0.5f;
+        float cardY = screenBottomLocalY - rt.rect.yMin - cardH * hidden + yukseklikAyari;
+
         float step = cardW * overlap;
         if (count > 1 && cardW + (count - 1) * step > available)
             step = (available - cardW) / (count - 1);
@@ -69,8 +86,14 @@ public class CardHandUI : MonoBehaviour
             RectTransform crt = (RectTransform)views[i].transform;
             crt.anchorMin = crt.anchorMax = new Vector2(0.5f, 0f);
             crt.pivot = new Vector2(0.5f, 0f);
-            crt.anchoredPosition = new Vector2((i - (count - 1) * 0.5f) * step, bottomLift);
+            crt.anchoredPosition = new Vector2((i - (count - 1) * 0.5f) * step, cardY);
             crt.localScale = Vector3.one * cardScale;
+            // Hover/seçimde kartın gizli kısmı kadar ekstra yükselsin (kendi yerel biriminde).
+            // Seçilince kart; gizli kısmı kadar ve Yukseklik Ayari'nin (1 - seciliAltBosluk) kadarı eksiği ile kalkar,
+            // böylece altındaki boşluğun sadece seciliAltBosluk oranı kalır.
+            float scale = Mathf.Max(0.01f, cardScale);
+            float lift = crt.rect.height * hidden - Mathf.Max(0f, yukseklikAyari) * (1f - seciliAltBosluk) / scale;
+            views[i].SetRevealLift(lift);
         }
     }
 
@@ -137,6 +160,24 @@ public class CardHandUI : MonoBehaviour
         for (int i = validCards.Count; i < pool.Count; i++)
             if (pool[i].gameObject.activeSelf) pool[i].gameObject.SetActive(false);
 
+        activeViews = views;
         LayoutCards(views);
+        lastLayoutKey = LayoutKey();
+    }
+
+    private string LayoutKey()
+    {
+        return hiddenFraction + "|" + yukseklikAyari + "|" + seciliAltBosluk + "|" + cardScale + "|" + overlap + "|" + sideMargin + "|" + Screen.width + "x" + Screen.height;
+    }
+
+    // Inspector'dan ayar değişince (veya ekran boyutu değişince) kartları anında yeniden diz.
+    private void LateUpdate()
+    {
+        if (activeViews == null || activeViews.Count == 0) return;
+        string key = LayoutKey();
+        if (key == lastLayoutKey) return;
+        lastLayoutKey = key;
+        activeViews.RemoveAll(v => v == null || !v.gameObject.activeSelf);
+        LayoutCards(activeViews);
     }
 }

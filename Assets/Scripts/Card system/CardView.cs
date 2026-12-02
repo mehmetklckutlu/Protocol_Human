@@ -27,10 +27,14 @@ public class CardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     private static readonly Color DefaultDarkFrame = new Color(0.06f, 0.08f, 0.12f, 1f);
 
     [Header("Animasyon Ayarları")]
-    [SerializeField] private float hoverLift = 38f;
-    [SerializeField] private float hoverScale = 1.18f;
-    [SerializeField] private float selectedLift = 44f;
-    [SerializeField] private float selectedScale = 1.14f;
+    [Tooltip("Üstüne gelince kart, tamamen göründükten sonra bu kadar daha yukarı çıkar.")]
+    [SerializeField, Range(0f, 120f)] private float hoverEkstraYukselik = 8f;
+    [Tooltip("Üstüne gelince kartın büyüme oranı (1 = büyümez).")]
+    [SerializeField, Range(1f, 1.4f)] private float hoverBuyume = 1.06f;
+    [Tooltip("Seçili (elde tutulan) kart, tamamen göründükten sonra bu kadar daha yukarı çıkar.")]
+    [SerializeField, Range(0f, 120f)] private float seciliEkstraYukselik = 12f;
+    [Tooltip("Seçili kartın büyüme oranı (1 = büyümez).")]
+    [SerializeField, Range(1f, 1.4f)] private float seciliBuyume = 1.06f;
     [SerializeField] private float animSpeed = 14f;
 
     private RectTransform rootRect;
@@ -94,8 +98,9 @@ public class CardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     private const float SwayAngle = 0.8f;      // boştayken salınım açısı
     private const float SwayLift = 2f;         // boştayken salınım yüksekliği
     private const float NeighborPush = 34f;    // hover'daki kartın komşuları bu kadar yana açılır
-    private const float MinHoverLift = 64f;    // hover'da kartın yükselişi (en az)
-    private const float MinHoverScale = 1.22f; // hover'da kartın büyümesi (en az)
+
+    // Kartın ekran altında gizli kalan kısmı (yerel birim). Hover/seçimde bu kadar ekstra yükselir.
+    private float revealLift;
 
     private float introTimer;
     private float introDelay;
@@ -529,6 +534,13 @@ public class CardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
         return L;
     }
 
+    /// <summary>CardHandUI çağırır: kart elde yarı gömülü durduğunda hover'da ne kadar ekstra kalkacağı.</summary>
+    public void SetRevealLift(float lift)
+    {
+        revealLift = Mathf.Max(0f, lift);
+        UpdateSortingOrder();
+    }
+
     public void SetHandSlot(int index, int totalCount, bool playIntro)
     {
         EnsureEnhancedVisuals();
@@ -804,16 +816,16 @@ public class CardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
         if (isSelected)
         {
             float pulse = Mathf.Sin(Time.unscaledTime * 5.5f);
-            targetY = selectedLift + pulse * 4f;
-            targetScale = selectedScale;
+            targetY = revealLift + seciliEkstraYukselik + pulse * 3f;
+            targetScale = seciliBuyume;
             targetAngle = 0f;
             targetBorder = Color.Lerp((Color)CardArt.Gold, new Color(1f, 0.97f, 0.75f, 1f), 0.5f + 0.5f * pulse);
         }
         else if (hovered)
         {
             // Üstüne gelinen kart dikleşir, yukarı çıkar ve hafifçe büyür.
-            float lift = Mathf.Max(hoverLift, MinHoverLift);
-            float scale = Mathf.Max(hoverScale, MinHoverScale);
+            float lift = revealLift + hoverEkstraYukselik;
+            float scale = hoverBuyume;
             targetY = lift;
             targetScale = pressed ? scale * 0.94f : scale;
             targetAngle = 0f;
@@ -891,7 +903,7 @@ public class CardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
         {
             bool extend = hovered || isSelected;
             hoverHitArea.gameObject.SetActive(extend);
-            if (extend) hoverHitArea.offsetMax = new Vector2(0f, Mathf.Max(hoverLift, MinHoverLift) + 20f);
+            if (extend) hoverHitArea.offsetMax = new Vector2(0f, revealLift + Mathf.Max(hoverEkstraYukselik, seciliEkstraYukselik) + 20f);
         }
         if (overrideCanvas == null) return;
         bool bringToFront = hovered || isSelected;

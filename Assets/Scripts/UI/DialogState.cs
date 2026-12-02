@@ -3,7 +3,7 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Ekranda bir konuşma (tutorial diyaloğu, labirent girişi konuşması...) açık mı?
-/// Açıkken drone hareket edebilir; sadece E kısayoluyla tur bitirilemez (Boşluk/Enter konuşmayı geçirir).
+/// Açıkken drone hareket edemez (kutu geçilene kadar) ve E kısayoluyla tur bitirilemez (Boşluk/Enter/tık konuşmayı geçirir).
 /// Her konuşma açılırken Push, kapanırken Pop çağırır; sahne değişince sayaç sıfırlanır.
 /// </summary>
 public static class DialogState

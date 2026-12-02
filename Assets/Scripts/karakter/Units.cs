@@ -50,6 +50,9 @@ public class Unit : MonoBehaviour
     [Tooltip("Ölüm animasyonu için en fazla beklenecek süre (saniye).")]
     [SerializeField, Min(0f)] private float maxDeathAnimTime = 2f;
 
+    /// <summary>Birim sprite'ının en düşük çizim sırası (ganimet 2-4, hurda yığını 3, imleç 12, sis 100).</summary>
+    public const int UnitSortingOrder = 5;
+
     private Coroutine hitFlashCoroutine;
     private SpriteRenderer mainSpriteRenderer;
     private Sprite initialSprite;
@@ -69,6 +72,9 @@ public class Unit : MonoBehaviour
         {
             baseSpriteColor = mainSpriteRenderer.color;
             initialSprite = mainSpriteRenderer.sprite;
+            // Drone'lar yerdeki ganimet/hurda (2-4) ve menzil karelerinin (2-3) üstünde çizilsin;
+            // yoksa bir düşman hurdanın üstüne gelince hurdanın arkasında kalıyor.
+            if (mainSpriteRenderer.sortingOrder < UnitSortingOrder) mainSpriteRenderer.sortingOrder = UnitSortingOrder;
         }
         baseLocalScale = transform.localScale;
     }
