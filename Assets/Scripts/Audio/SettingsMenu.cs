@@ -97,7 +97,8 @@ public class SettingsMenu : MonoBehaviour
         }
         if (Input.GetKeyDown(KeyCode.Escape))
         {
-            if (ElevatorRepairUI.IsOpen) ElevatorRepairUI.Hide();
+            if (Leaderboard.IsOverlayOpen) Leaderboard.HideOverlay();
+            else if (ElevatorRepairUI.IsOpen) ElevatorRepairUI.Hide();
             else if (IsOpen) Close();
             else Open();
         }
@@ -117,6 +118,7 @@ public class SettingsMenu : MonoBehaviour
         Time.timeScale = 0f;
         if (nowPlaying != null) nowPlaying.text = Music.CurrentDisplayName;
         RefreshCombatSpeedButtons();
+        RefreshTimerButtons();
         panelRoot.SetActive(true);
         Sfx.Play("dialog_open", 0.6f);
     }
@@ -124,6 +126,7 @@ public class SettingsMenu : MonoBehaviour
     private void Close()
     {
         if (!IsOpen) return;
+        Leaderboard.HideOverlay();
         panelRoot.SetActive(false);
         bool isGameOver = TurnManager.Instance != null && TurnManager.Instance.IsGameOver;
         Time.timeScale = isGameOver ? 0f : timeScaleBeforeOpen;
@@ -230,6 +233,8 @@ public class SettingsMenu : MonoBehaviour
         // ---- oynanış: savaş hızı (1x / 2x / 4x) ----
         Section(ref y, "OYNANIŞ", RuntimeArt.CpuIcon);
         CombatSpeedRow(ref y);
+        TimerRow(ref y);
+        LeaderboardRow(ref y);
         y -= 18f;
 
         // ---- butonlar ----
@@ -430,6 +435,106 @@ public class SettingsMenu : MonoBehaviour
         });
 
         y -= 58f;
+    }
+
+    // ---- süre sayacı (AÇIK / KAPALI) ve skor tablosu satırları: savaş hızı satırıyla aynı görünüm ----
+
+    private readonly List<(bool value, Image bg, TMP_Text label)> timerButtons = new List<(bool, Image, TMP_Text)>();
+
+    private RectTransform OptionRow(ref float y, string name, string label, Sprite icon)
+    {
+        float hw = PanelW - 2 * Pad;
+        RectTransform row = NewRect(box, name);
+        Place(row, Pad, y + 6f, hw, 52f);
+        Image rowBg = row.gameObject.AddComponent<Image>();
+        rowBg.sprite = HudArt.Solid;
+        rowBg.color = new Color(RowHover.r, RowHover.g, RowHover.b, 0f);
+        Image hoverBar = Img(row, "HoverBar", HudArt.Solid, Amber, 0f, 0f, 5f, 52f);
+        hoverBar.gameObject.SetActive(false);
+
+        Image ic = Img(row, "Icon", icon, Color.white, 16f, -12f, 28f, 28f);
+        ic.preserveAspect = true;
+        Text(row, label, 24, TextColor, TextAlignmentOptions.MidlineLeft, 58f, 0f, 230f, 52f);
+
+        EventTrigger et = row.gameObject.AddComponent<EventTrigger>();
+        AddTrigger(et, EventTriggerType.PointerEnter, () =>
+        {
+            rowBg.color = RowHover;
+            hoverBar.gameObject.SetActive(true);
+            Sfx.Play("ui_hover", 0.25f, 0.06f, 0.06f);
+        });
+        AddTrigger(et, EventTriggerType.PointerExit, () =>
+        {
+            rowBg.color = new Color(RowHover.r, RowHover.g, RowHover.b, 0f);
+            hoverBar.gameObject.SetActive(false);
+        });
+
+        y -= 58f;
+        return row;
+    }
+
+    private (Image bg, TMP_Text label) OptionButton(RectTransform row, string text, float x, float w, Action onClick)
+    {
+        const float btnH = 38f;
+        RectTransform brt = NewRect(row, "Btn_" + text);
+        Place(brt, x, -7f, w, btnH);
+        Image bg = brt.gameObject.AddComponent<Image>();
+        bg.type = Image.Type.Sliced;
+        bg.sprite = HudArt.Panel(HudArt.Outline, new Color32(10, 22, 30, 255));
+        Button btn = brt.gameObject.AddComponent<Button>();
+        btn.targetGraphic = bg;
+        btn.transition = Selectable.Transition.None;
+        btn.onClick.AddListener(() => onClick());
+        TMP_Text lbl = Text(brt, text, 20, DimText, TextAlignmentOptions.Center, 0f, 0f, w, btnH);
+        lbl.fontStyle = FontStyles.Bold;
+        lbl.textWrappingMode = TextWrappingModes.NoWrap;
+        HoverSound(brt.gameObject);
+        return (bg, lbl);
+    }
+
+    private void TimerRow(ref float y)
+    {
+        RectTransform row = OptionRow(ref y, "Timer Row", "Süre Sayacı", HudArt.ClockIcon);
+        timerButtons.Clear();
+        const float btnW = 148f, gap = 14f, startX = 300f;
+        bool[] values = { true, false };
+        for (int i = 0; i < values.Length; i++)
+        {
+            bool v = values[i];
+            var b = OptionButton(row, v ? "AÇIK" : "KAPALI", startX + i * (btnW + gap), btnW, () =>
+            {
+                RunTimer.ShowTimer = v;
+                RefreshTimerButtons();
+                Sfx.Play("ui_click", 0.55f);
+            });
+            timerButtons.Add((v, b.bg, b.label));
+        }
+        RefreshTimerButtons();
+    }
+
+    private void RefreshTimerButtons()
+    {
+        bool active = RunTimer.ShowTimer;
+        foreach (var b in timerButtons)
+        {
+            bool selected = b.value == active;
+            if (b.bg != null)
+                b.bg.sprite = selected
+                    ? HudArt.Panel(HudArt.Cyan, new Color32(16, 78, 98, 255))
+                    : HudArt.Panel(HudArt.Outline, new Color32(10, 22, 30, 255));
+            if (b.label != null) b.label.color = selected ? new Color32(235, 255, 255, 255) : DimText;
+        }
+    }
+
+    private void LeaderboardRow(ref float y)
+    {
+        RectTransform row = OptionRow(ref y, "Leaderboard Row", "Skor Tablosu", HudArt.TrophyIcon);
+        var b = OptionButton(row, "GÖSTER", 300f, 148f * 2f + 14f, () =>
+        {
+            Leaderboard.ShowOverlay();
+        });
+        b.bg.sprite = HudArt.Panel(HudArt.CyanMid, new Color32(14, 46, 60, 255));
+        b.label.color = TextColor;
     }
 
     private void RefreshCombatSpeedButtons()

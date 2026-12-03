@@ -24,6 +24,13 @@ public class TacticalCamera : MonoBehaviour
     [Tooltip("Tile'ların dışına ne kadar taşılabileceği (dünya birimi). 0 = tam tile üzerinde kalır.")]
     [SerializeField] private float edgeMargin = 0f;
 
+    [Header("Fog of War Sınırı")]
+    [Tooltip("Açık: kamera elle kaydırılırken hiç keşfedilmemiş (fog'u açılmamış) karelere giremez.")]
+    [SerializeField] private bool limitToExplored = true;
+
+    private Vector3 lastExploredPos;
+    private bool hasLastExploredPos;
+
     public static TacticalCamera Instance { get; private set; }
     private bool keepFollowing = false;
 
@@ -118,6 +125,7 @@ public class TacticalCamera : MonoBehaviour
 
         HandleZoom();
         ClampCameraPosition();
+        ClampToExplored();
 
         if (shakeTimer > 0f)
         {
@@ -239,6 +247,50 @@ public class TacticalCamera : MonoBehaviour
 
         pos.z = -10f;
         transform.position = pos;
+    }
+
+    /// <summary>
+    /// Kamera merkezi hiç keşfedilmemiş bir kareye girmeye çalışırsa, keşfedilmiş alanın kenarı boyunca kayar
+    /// (önce sadece x, sonra sadece y denenir), ikisi de olmazsa son geçerli konumda kalır.
+    /// Drone'a odaklanırken/takip ederken sınır uygulanmaz; drone her zaman açık alandadır.
+    /// </summary>
+    private void ClampToExplored()
+    {
+        if (!limitToExplored || FogOfWar.Instance == null || GridManager.Instance == null) return;
+
+        Vector3 pos = transform.position;
+        if (isFocusing)
+        {
+            if (IsExploredAt(pos)) { lastExploredPos = pos; hasLastExploredPos = true; }
+            return;
+        }
+
+        // Son geçerli konum yoksa ya da o da artık açık değilse (ör. sahne yeni yüklendi) serbest bırak.
+        if (!hasLastExploredPos || !IsExploredAt(lastExploredPos))
+        {
+            if (IsExploredAt(pos)) { lastExploredPos = pos; hasLastExploredPos = true; }
+            return;
+        }
+
+        if (!IsExploredAt(pos))
+        {
+            Vector3 slideX = new Vector3(pos.x, lastExploredPos.y, pos.z);
+            Vector3 slideY = new Vector3(lastExploredPos.x, pos.y, pos.z);
+            if (IsExploredAt(slideX)) pos = slideX;
+            else if (IsExploredAt(slideY)) pos = slideY;
+            else pos = new Vector3(lastExploredPos.x, lastExploredPos.y, pos.z);
+
+            // Sürükleme orijini kaymasın diye sürüklemeyi bu konumdan sürdür
+            if (isDragging) dragOrigin = cam.ScreenToWorldPoint(Input.mousePosition) + (pos - transform.position);
+            transform.position = pos;
+        }
+        lastExploredPos = pos;
+    }
+
+    private static bool IsExploredAt(Vector3 worldPos)
+    {
+        Vector2Int cell = GridManager.Instance.GetGridPosition(worldPos);
+        return FogOfWar.Instance.IsExplored(cell) || FogOfWar.Instance.IsVisible(cell);
     }
 
     public void FollowUnit(Transform t)

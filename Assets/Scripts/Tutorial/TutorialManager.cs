@@ -175,12 +175,16 @@ public class TutorialManager : MonoBehaviour
             "Senin görevin o verileri bulup kurtarmak. Ama dışarısı tehlikeli; bozulmuş drone'lar her yerde.\n\nGöreve çıkmadan önce bu tesisteki test aşamalarını geçmelisin. Başarısız bir drone'u dışarı gönderemeyiz.");
 
         // ---- TEST 1: HAREKET
-        yield return Dialog("<b>TEST 1 · HAREKET</b>\n\nHareket modülünü sınayalım. Gitmek istediğin kareye <b>sol tıkla</b>; drone yolu kendisi bulur.\n\nYeşil işaretli kareye git.");
+        yield return Dialog("<b>TEST 1 · HAREKET</b>\n\nHareket modülünü sınayalım. Gitmek istediğin kareye <b>sol tıkla</b>; drone yolu kendisi bulur. Sol tıkı <b>basılı tutarsan</b> drone imleci takip ederek ilerlemeye devam eder.\n\nYeşil işaretli kareye git.");
         SetObjective("TEST 1/7 · HAREKET", "Yeşil işaretli kareye git");
         SpriteRenderer moveMarker = AddMarker(moveTargetCell, Green);
         yield return new WaitUntil(() => PlayerCell() == ToGrid(moveTargetCell));
         RemoveMarker(moveMarker);
-        yield return Dialog("Hareket modülü: <color=#7CFF8A>DOĞRULANDI</color>.\n\nBir sonraki bölmenin kapısını açıyorum.");
+        yield return Dialog("Hareket modülü: <color=#7CFF8A>DOĞRULANDI</color>.");
+
+        // ---- KAMERA KONTROLÜ
+        yield return CameraTutorial();
+        yield return Dialog("Kamera kontrolü: <color=#7CFF8A>DOĞRULANDI</color>.\n\nBir sonraki bölmenin kapısını açıyorum.");
         OpenGate(0);
 
         // ---- TEST 2: HURDA
@@ -325,6 +329,47 @@ public class TutorialManager : MonoBehaviour
         RemoveMarker(exitMarker);
         objectiveRoot.SetActive(false);
         ShowFinalScreen();
+    }
+
+    // ------------------------------------------------------------------ kamera eğitimi
+
+    /// <summary>
+    /// Kamerayı kaydırma, yakınlaştırma ve BOŞLUK ile drone'a geri dönme adımları.
+    /// Kamera yalnızca keşfedilmiş alanda gezebildiği için gereken mesafe küçük tutuldu.
+    /// </summary>
+    private IEnumerator CameraTutorial()
+    {
+        yield return Dialog(
+            "<b>KAMERA KONTROLÜ</b>\n\nEtrafı görmek için kamerayı kaydırabilirsin:\n" +
+            "• <b>W A S D</b> / ok tuşları ya da fareyi ekranın kenarına götür\n" +
+            "• <b>Orta tuşa</b> basılı tutup sürükle\n" +
+            "• <b>Fare tekerleği</b> ile yakınlaş / uzaklaş\n\n" +
+            "Kamera sadece keşfettiğin alanlarda gezebilir; sis açıldıkça daha uzağa bakabilirsin.");
+
+        Camera cam = Camera.main;
+        if (cam == null) yield break;
+
+        SetObjective("KAMERA KONTROLÜ", "Kamerayı kaydır (WASD, ekran kenarı ya da orta tuşla sürükle)");
+        Vector3 camStart = cam.transform.position;
+        yield return new WaitUntil(() => cam == null || Vector2.Distance(cam.transform.position, camStart) > 1.2f);
+        if (cam == null) yield break;
+        Sfx.Play("ui_click", 0.6f);
+
+        SetObjective("KAMERA KONTROLÜ", "Fare tekerleğiyle yakınlaş ya da uzaklaş");
+        float zoomStart = cam.orthographicSize;
+        yield return new WaitUntil(() => cam == null || Mathf.Abs(cam.orthographicSize - zoomStart) > 0.3f);
+        if (cam == null) yield break;
+        Sfx.Play("ui_click", 0.6f);
+
+        // Drone'dan uzaktaysa BOŞLUK ile geri dönmesini iste
+        Unit main = MainUnit();
+        if (main != null && Vector2.Distance(cam.transform.position, main.transform.position) > 1f)
+        {
+            SetObjective("KAMERA KONTROLÜ", "BOŞLUK tuşuna basıp kamerayı drone'a geri getir");
+            yield return new WaitUntil(() => cam == null || main == null ||
+                Vector2.Distance(cam.transform.position, main.transform.position) < 0.6f);
+        }
+        yield return new WaitForSeconds(0.3f);
     }
 
     // ------------------------------------------------------------------ yardımcılar

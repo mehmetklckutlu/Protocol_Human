@@ -217,6 +217,13 @@ public static class HudArt
     private static readonly string[] PrevRows = { "...KK.", "..KWK.", ".KWWK.", "KWWWK.", ".KWWK.", "..KWK.", "...KK." };
     private static readonly string[] NextRows = { ".KK...", ".KWK..", ".KWWK.", ".KWWWK", ".KWWK.", ".KWK..", ".KK..." };
 
+    // ---- süre sayacı / skor tablosu ikonları ----
+    private static readonly string[] ClockRows = { "..KKKKK..", ".KCCCCCK.", "KCCWCCCCK", "KCCWCCCCK", "KCCWWWCCK", "KCCCCCCCK", "KCCCCCCCK", ".KCCCCCK.", "..KKKKK.." };
+    private static readonly string[] TrophyRows = { "KKKKKKKKK", "KYKYYYKYK", "KYKYYYKYK", ".KKYYYKK.", "..KYYYK..", "...KYK...", "..KKYKK..", ".KYYYYYK.", ".KKKKKKK." };
+
+    public static Sprite ClockIcon => Icon("i_clock", ClockRows);
+    public static Sprite TrophyIcon => Icon("i_trophy", TrophyRows);
+
     public static Sprite SpeakerIcon => Icon("i_spk", SpeakerRows);
     public static Sprite SpeakerMuteIcon => Icon("i_spkm", SpeakerMuteRows);
     public static Sprite NoteIcon => Icon("i_note", NoteRows);

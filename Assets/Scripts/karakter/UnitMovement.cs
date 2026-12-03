@@ -24,6 +24,18 @@ public class UnitMovement : MonoBehaviour
 
     private Unit myUnit;
 
+    // Keşifte sol tık basılı tutulunca drone imleci takip eder
+    [Header("Keşif: Basılı Tutarak Hareket")]
+    [Tooltip("Basılıyken hedef kaç saniyede bir yenilenir.")]
+    [SerializeField] private float holdRetargetInterval = 0.12f;
+    [Tooltip("İmleç gidilemeyen/keşfedilmemiş bir kare üstündeyse, imleç yönünde en fazla bu kadar kare geriye bakılıp gidilebilir kare aranır.")]
+    [SerializeField] private int holdSearchSteps = 40;
+    private bool holdArmed;          // basış haritada başladı
+    private bool holdDragging;       // imleç basılan kareden ayrıldı → takip modu
+    private Vector2Int holdPressCell;
+    private Vector2Int lastHoldTarget = new Vector2Int(int.MinValue, int.MinValue);
+    private float nextHoldRetarget;
+
     private void Awake()
     {
         myUnit = GetComponent<Unit>();
@@ -144,7 +156,13 @@ public class UnitMovement : MonoBehaviour
             rangeShown = false;
         }
 
-        if (TurnManager.Instance.CurrentState != TurnState.PlayerTurn || blocksMapInput) return;
+        if (TurnManager.Instance.CurrentState != TurnState.PlayerTurn || blocksMapInput)
+        {
+            holdArmed = holdDragging = false;
+            return;
+        }
+
+        UpdateHoldToMove();
 
         if (Input.GetMouseButtonDown(0))
         {
@@ -153,6 +171,12 @@ public class UnitMovement : MonoBehaviour
 
             Vector3 mouseWorldPos = Camera.main.ScreenToWorldPoint(Input.mousePosition);
             Vector2Int clickedGridPos = GridManager.Instance.GetGridPosition(mouseWorldPos);
+
+            // Basılı tutma takibi bu karede başlar; imleç başka kareye geçince devreye girer.
+            holdArmed = true;
+            holdDragging = false;
+            holdPressCell = clickedGridPos;
+            lastHoldTarget = new Vector2Int(int.MinValue, int.MinValue);
 
             if (clickedGridPos == CurrentGridPosition)
             {
@@ -191,6 +215,80 @@ public class UnitMovement : MonoBehaviour
                 moveCoroutine = StartCoroutine(MoveAlongPath(path, false, null));
             }
         }
+    }
+
+    /// <summary>
+    /// Keşif modunda sol tık basılı tutulurken drone imleci takip eder: imleç basılan kareden ayrılınca
+    /// hedef sürekli imlecin altındaki kareye yenilenir. İmleç gidilemeyen ya da hiç keşfedilmemiş bir yerdeyse
+    /// imleçten drone'a doğru geri gelinip ilk gidilebilir kare hedeflenir; böylece sisin kenarına doğru
+    /// basılı tutunca drone ilerlemeye devam eder, sis açıldıkça hedef de ileri kayar.
+    /// Tek tıklama eskisi gibi çalışır (hurda yığınına tıklama gibi eylemler bozulmaz).
+    /// </summary>
+    private void UpdateHoldToMove()
+    {
+        if (!Input.GetMouseButton(0)) { holdArmed = holdDragging = false; return; }
+        if (!holdArmed || Input.GetMouseButtonDown(0) || Camera.main == null) return;
+
+        Unit active = CardManager.Instance != null ? CardManager.Instance.GetActiveUnit() : null;
+        if (active != null && active != myUnit) return;
+        if (active == null && !myUnit.isMainDrone) return;
+
+        Vector2Int cursorCell = GridManager.Instance.GetGridPosition(Camera.main.ScreenToWorldPoint(Input.mousePosition));
+        if (!holdDragging)
+        {
+            if (cursorCell == holdPressCell) return;
+            holdDragging = true;
+            nextHoldRetarget = 0f;
+        }
+        if (Time.unscaledTime < nextHoldRetarget) return;
+        nextHoldRetarget = Time.unscaledTime + holdRetargetInterval;
+
+        Vector2Int target = FindHoldTarget(cursorCell);
+        if (target == CurrentGridPosition || target == lastHoldTarget) return;
+        if (target.x == int.MinValue) return;
+
+        List<Node> path = AStarPathfinding.FindPath(CurrentGridPosition, target, allowDiagonalMovement, myUnit);
+        if (path == null || path.Count == 0) return;
+        lastHoldTarget = target;
+        myUnit.currentMovement = myUnit.maxMovement;
+
+        if (isMoving)
+        {
+            pendingRedirectPath = path;
+            pendingArrivalAction = null;
+        }
+        else
+        {
+            moveCoroutine = StartCoroutine(MoveAlongPath(path, false, null));
+        }
+    }
+
+    /// <summary>İmleç karesi gidilebilirse onu, değilse imleçten drone'a doğru ilk gidilebilir kareyi döndürür.</summary>
+    private Vector2Int FindHoldTarget(Vector2Int cursorCell)
+    {
+        if (IsHoldWalkable(cursorCell)) return cursorCell;
+
+        Vector2 from = cursorCell;
+        Vector2 to = CurrentGridPosition;
+        float dist = Vector2.Distance(from, to);
+        int steps = Mathf.Min(holdSearchSteps, Mathf.CeilToInt(dist));
+        for (int i = 1; i <= steps; i++)
+        {
+            Vector2 p = Vector2.Lerp(from, to, i / Mathf.Max(dist, 1f));
+            Vector2Int c = new Vector2Int(Mathf.RoundToInt(p.x), Mathf.RoundToInt(p.y));
+            if (c == CurrentGridPosition) break;
+            if (IsHoldWalkable(c)) return c;
+        }
+        return new Vector2Int(int.MinValue, int.MinValue);
+    }
+
+    private bool IsHoldWalkable(Vector2Int cell)
+    {
+        if (FogOfWar.Instance != null && !FogOfWar.Instance.IsVisible(cell) && !FogOfWar.Instance.IsExplored(cell)
+            && !FogOfWar.Instance.IsHiddenEntrance(cell))
+            return false;
+        Node n = GridManager.Instance.GetNode(cell);
+        return n != null && n.isWalkable && !IsOccupiedByOtherUnit(cell);
     }
 
     public bool IsMoving => isMoving;
