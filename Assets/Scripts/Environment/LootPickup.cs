@@ -57,18 +57,27 @@ public class LootPickup : MonoBehaviour
     {
         GridManager gm = GridManager.Instance;
         Vector3 p = gm.GetWorldPosition(cell);
-        Color glowColor = blueprint != null ? new Color(0.35f, 0.75f, 1f, 0.28f) : new Color(1f, 0.78f, 0.2f, 0.22f);
+        bool hasBp = blueprint != null;
+        bool pureCard = !hasBp && scrap <= 0 && cards.Count > 0;
+
+        Color glowColor = hasBp
+            ? new Color(1f, 0.58f, 0.18f, 0.34f)
+            : (pureCard ? new Color(0.30f, 0.90f, 1f, 0.32f) : new Color(1f, 0.78f, 0.2f, 0.22f));
 
         glow = RuntimeArt.MakeSquare(null, "LootGlow", glowColor, gm.CellSize * 0.75f, 2, p);
         glow.sprite = RuntimeArt.Ring;
 
-        Sprite scrapSprite = RuntimeArt.ScrapIcon;
-        Color iconColor = scrapSprite != null
-            ? (blueprint != null ? new Color(0.75f, 0.92f, 1f, 1f) : Color.white)
-            : (blueprint != null ? new Color(0.5f, 0.8f, 1f) : new Color(1f, 0.85f, 0.25f));
+        Sprite lootSprite = hasBp
+            ? BlueprintInventory.GetIcon(blueprint)
+            : (pureCard ? HudArt.CardIcon : RuntimeArt.ScrapIcon);
+        if (lootSprite == null) lootSprite = RuntimeArt.ScrapIcon != null ? RuntimeArt.ScrapIcon : RuntimeArt.Star;
+
+        Color iconColor = hasBp
+            ? new Color(1f, 0.88f, 0.72f, 1f)
+            : (pureCard ? new Color(0.75f, 0.96f, 1f, 1f) : Color.white);
 
         icon = RuntimeArt.MakeSquare(null, "LootIcon", iconColor, gm.CellSize * 0.6f, 4, p);
-        icon.sprite = scrapSprite != null ? scrapSprite : RuntimeArt.Star;
+        icon.sprite = lootSprite;
         glow.transform.SetParent(transform, true);
         icon.transform.SetParent(transform, true);
     }
@@ -120,11 +129,17 @@ public class LootPickup : MonoBehaviour
         foreach (CardData c in cards)
         {
             if (c == null) continue;
+            bool isBp = c == blueprint || c.cardType == CardType.Summon;
+            if (isBp)
+            {
+                BlueprintInventory.Add(c);
+                extra += "\n<color=#FF9E3D>Blueprint: " + BlueprintInventory.ShortName(c) + "</color>";
+                gotCards++;
+                continue;
+            }
             if (CardManager.Instance != null && CardManager.Instance.AddCard(c))
             {
-                bool isBp = c == blueprint;
-                extra += isBp ? "\n<color=#59F2FF>Blueprint: " + c.cardName + "</color>"
-                              : "\n<color=#7CFF8A>Kart: " + c.cardName + "</color>";
+                extra += "\n<color=#7CFF8A>Kart: " + c.cardName + "</color>";
                 gotCards++;
             }
             else

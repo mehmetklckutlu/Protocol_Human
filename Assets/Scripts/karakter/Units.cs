@@ -8,7 +8,7 @@ public class Unit : MonoBehaviour
     public bool isPlayerOwned = true;
 
     [Header("Sağlık (HP)")]
-    public int maxHealth = 160;
+    public int maxHealth = 200;
     public int currentHealth;
 
     [Header("Hareket (Movement)")]
@@ -38,9 +38,16 @@ public class Unit : MonoBehaviour
     [Header("Durum Etkileri (çalışırken)")]
     public int stunTurns;
     public int tauntTurns;
+    [HideInInspector] public float bonusCritChanceThisTurn;
 
     public event Action OnStatsChanged;
     public event Action<Unit> OnDeath;
+    /// <summary>(healthDamage, shieldAbsorbed, isCrit)</summary>
+    public event Action<int, int, bool> OnDamageTaken;
+    /// <summary>(healedAmount)</summary>
+    public event Action<int> OnHealed;
+    /// <summary>(shieldAdded)</summary>
+    public event Action<int> OnShieldGained;
     private bool dead;
     public bool IsDead => dead;
 
@@ -65,6 +72,7 @@ public class Unit : MonoBehaviour
     {
         // Ana drone değerleri Inspector / DengeTablosu üzerinden yönetilir (Awake'te ezilmez).
         currentHealth = maxHealth;
+        currentCPU = maxCPU;
         if (animator == null) animator = AnimUtil.Find(this);
         mainSpriteRenderer = GetComponent<SpriteRenderer>();
         if (mainSpriteRenderer == null) mainSpriteRenderer = GetComponentInChildren<SpriteRenderer>();
@@ -102,6 +110,7 @@ public class Unit : MonoBehaviour
         bool inCombat = TurnManager.Instance != null && TurnManager.Instance.IsInCombat();
         currentCPU = (usesCpu && inCombat) ? Mathf.Min(maxCPU, currentCPU + cpuPerTurn) : maxCPU;
         currentShield = 0;
+        bonusCritChanceThisTurn = 0f;
         bonusCardsThisTurn = inCombat ? bonusCardsNextTurn : 0;
         bonusCardsNextTurn = 0;
         cardsPlayedThisTurn = 0;
@@ -116,6 +125,7 @@ public class Unit : MonoBehaviour
         currentShield += amount;
         Sfx.Play("shield", 0.7f);
         DamageNumber.SpawnShieldGain(transform.position, amount);
+        OnShieldGained?.Invoke(amount);
         NotifyUI();
     }
 
@@ -123,6 +133,20 @@ public class Unit : MonoBehaviour
     {
         if (amount > 0) Sfx.Play("cpu_restore", 0.6f, 0.04f, 0.15f);
         currentCPU = Mathf.Min(maxCPU, currentCPU + amount);
+        NotifyUI();
+    }
+
+    public void AddBonusMovement(int amount)
+    {
+        if (amount <= 0) return;
+        currentMovement += amount;
+        NotifyUI();
+    }
+
+    public void AddBonusCritChance(float amount)
+    {
+        if (amount <= 0f) return;
+        bonusCritChanceThisTurn = Mathf.Clamp01(bonusCritChanceThisTurn + amount);
         NotifyUI();
     }
 
@@ -148,6 +172,7 @@ public class Unit : MonoBehaviour
             hitFlashCoroutine = StartCoroutine(HealFlashRoutine());
         }
 
+        OnHealed?.Invoke(gained);
         NotifyUI();
         return gained;
     }
@@ -210,12 +235,13 @@ public class Unit : MonoBehaviour
         }
 
         currentHealth -= damage;
-        if (currentHealth <= 0)
-        {
-            currentHealth = 0;
-            Die();
-        }
+        bool lethal = currentHealth <= 0;
+        if (lethal) currentHealth = 0;
+
+        OnDamageTaken?.Invoke(damage, absorbed, crit);
         NotifyUI();
+
+        if (lethal) Die();
     }
 
     private IEnumerator HitFlashRoutine(bool healthDamage)

@@ -165,6 +165,7 @@ public class TutorialManager : MonoBehaviour
     {
         ScrapInventory.Reset();
         FuelInventory.Reset();
+        BlueprintInventory.Reset();
         yield return null;
         yield return null;
 
@@ -189,7 +190,7 @@ public class TutorialManager : MonoBehaviour
         if (scrapPiles.Count == 0) ScrapInventory.Add(3);
         yield return new WaitUntil(() => ScrapInventory.Count > startScrap || AnyPileGone());
         yield return new WaitForSeconds(1.4f);
-        yield return Dialog("Hurda toplama: <color=#7CFF8A>DOĞRULANDI</color>.\n\nBulduğun hurda envanterine eklendi. Blueprint (dost drone çağırma) kartları oynanırken hurda harcar; topladıkça yanına destek drone'lar çağırabilirsin.");
+        yield return Dialog("Hurda toplama: <color=#7CFF8A>DOĞRULANDI</color>.\n\nBulduğun hurda envanterine eklendi. Blueprint'lerle yanına destek drone çağırırken yalnızca hurda harcarsın; topladıkça ekibini güçlendirebilirsin.");
 
         // ---- TEST 3: YAKIT (FUSE) & RENKLİ KAPI
         if (tutorialSourceSocket != null && tutorialDoorSocket != null)
@@ -239,7 +240,7 @@ public class TutorialManager : MonoBehaviour
         yield return new WaitUntil(InCombat);
         yield return Dialog(
             "<b>SAVAŞ MODU AKTİF.</b>\n\nArtık sırayla hareket ediyoruz. Kendi turunda <b>mavi kareler</b> bu tur gidebileceğin yeri gösterir.",
-            "Aşağıdaki kartlar senin aksiyonların. Her kart <b>CPU</b> harcar (en fazla <b>5 CPU</b> birikir); CPU her tur başında yenilenir.\n\n<b>Yakın Saldırı</b> bitişik kareye, <b>Uzak Saldırı</b> 6 kare uzağa vurur. Kartı seç, sonra menzilde işaretlenen düşmana tıkla.",
+            "Her tur eline havuzdan <b>2 kart</b> gelir (biri mutlaka saldırı kartıdır; önceki tur hiç kart oynamazsan yeni kart gelmez). Her kart <b>CPU</b> harcar (en fazla <b>5 CPU</b> birikir).\n\nKartı seç, sonra menzilde işaretlenen düşmana tıkla.",
             "Hamlelerin bitince <b>TURU BİTİR</b> butonuna bas. Sıra düşmana geçer, o da sana saldırır.\n\nSağ tıkla kart seçimini iptal edebilirsin.");
         SetObjective("TEST 4/7 · SAVAŞ", "Kart oyna, eğitim drone'unu yok et, işin bitince TURU BİTİR");
         yield return WaitFightOver(fight1);
@@ -296,17 +297,17 @@ public class TutorialManager : MonoBehaviour
 
         // ---- TEST 7: DESTEK DRONE
         bool gaveSummon = false;
-        if (summonCard != null && CardManager.Instance != null)
+        if (summonCard != null)
         {
             if (ScrapInventory.Count < summonCard.scrapCost) ScrapInventory.Add(summonCard.scrapCost - ScrapInventory.Count);
-            gaveSummon = CardManager.Instance.Hand.Contains(summonCard) || CardManager.Instance.AddCard(summonCard);
+            gaveSummon = BlueprintInventory.GetCount(summonCard) > 0 || BlueprintInventory.Add(summonCard);
         }
 
         if (gaveSummon)
         {
             yield return Dialog(
-                "<b>TEST 7 · SON TEST</b>\n\nSon bölmede birden fazla hedef var. Yalnız kalmayacaksın.\n\nEline <b>" + summonCard.cardName + "</b> kartını yükledim ve hurdanı tamamladım.",
-                "Blueprint kartını savaşta oynarsan yanına bir <b>dost drone</b> çağırır. Kart CPU ve hurda harcar.\n\nDost drone kendi sırasında kart oynar. <b>Şarjı</b> her tur azalır, bitince kapanır. <b>Şarj</b> kartı dost drone'ların şarjını yeniler ve bir sonraki tur <b>iki kez kart</b> oynamalarını sağlar.");
+                "<b>TEST 7 · SON TEST</b>\n\nSon bölmede birden fazla hedef var. Yalnız kalmayacaksın.\n\nEnvanterine <b>" + BlueprintInventory.ShortName(summonCard) + "</b> blueprint'i yükledim ve hurdanı tamamladım.",
+                "Artık Blueprint'ler ekranın <b>sol ortasındaki</b> panelde görünür. Üstüne gelerek dost drone istatistiklerini görebilir, savaşta kendi sırasında tıklayarak <b>0 CPU</b> ve hurda karşılığında yanına çağırabilirsin.\n\nDost drone kendi sırasında kart oynar. <b>Şarjı</b> her tur azalır, bitince kapanır. <b>Şarj</b> kartı dost drone'ların şarjını yeniler ve bir sonraki tur <b>iki kez kart</b> oynamalarını sağlar.");
         }
         else
         {
@@ -596,6 +597,7 @@ public class TutorialManager : MonoBehaviour
         Sfx.Play("ui_click", 0.6f);
         ScrapInventory.Reset();
         FuelInventory.Reset();
+        BlueprintInventory.Reset();
         Time.timeScale = 1f;
         if (!string.IsNullOrEmpty(nextScene) && Application.CanStreamedLevelBeLoaded(nextScene))
             SceneManager.LoadScene(nextScene);

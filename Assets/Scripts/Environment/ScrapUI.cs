@@ -136,6 +136,7 @@ public class ScrapUI : MonoBehaviour
         string headline;
         Color color;
         if (scrapAmount > 0) { headline = "+" + scrapAmount; color = (Color)HudArt.Amber; }
+        else if (cardCount > 0 && !string.IsNullOrEmpty(extraLines) && extraLines.Contains("Blueprint:")) { headline = "+" + cardCount + " BLUEPRINT"; color = (Color)HudArt.Orange; }
         else if (cardCount > 0) { headline = "+" + cardCount + " KART"; color = (Color)HudArt.Cyan; }
         else { headline = "EL DOLU"; color = (Color)HudArt.Orange; }
         ShowResult("GANİMET TOPLANDI", headline, color, extraLines);
@@ -220,7 +221,9 @@ public class ScrapUI : MonoBehaviour
 
         BuildScrapPanel(canvasGo.transform);
         BuildFuelPanel(canvasGo.transform);
+        BlueprintHudPanel.Build(canvasGo.transform);
         BuildCpuPanel(canvasGo.transform);
+        PlayerHealthHudPanel.Build(canvasGo.transform);
         BuildSearchPanel(canvasGo.transform);
         BuildResultPanel(canvasGo.transform);
     }
@@ -516,24 +519,28 @@ public class ScrapUI : MonoBehaviour
 
         TurnManager tm = TurnManager.Instance;
         CardManager cm = CardManager.Instance;
-        bool inCombat = tm != null && tm.IsInCombat() && !tm.IsGameOver;
+        bool gameOver = tm != null && tm.IsGameOver;
+        bool inCombat = tm != null && tm.IsInCombat() && !gameOver;
 
-        // Kartları oynayan birim: sırası gelen dost birim; yoksa ana drone.
+        // Savaşta sırası gelen dost birim, savaş dışında (veya yedek olarak) Ana Drone gösterilir.
+        // CPU paneli artık hem savaşta hem keşifte her zaman görünür (yalnızca GameOver'da gizlenir).
         Unit u = null;
-        if (inCombat)
+        if (!gameOver)
         {
-            if (cm != null) u = cm.GetActiveUnit();
+            if (inCombat && cm != null) u = cm.GetActiveUnit();
             if (u == null || u.IsDead) u = FindPlayerCpuUnit(tm);
         }
 
-        bool show = inCombat && u != null;
+        bool show = !gameOver && u != null;
         if (cpuBox.activeSelf != show) cpuBox.SetActive(show);
         if (!show) return;
 
         // CPU kullanan birimde CPU, kullanmayanlarda tur başı kart hakkı gösterilir.
         bool cpuMode = u.usesCpu;
         int max = Mathf.Max(0, cpuMode ? u.maxCPU : u.cardsPerTurn);
-        int cur = cpuMode ? u.currentCPU : u.cardsPerTurn - u.cardsPlayedThisTurn;
+        int cur = !inCombat
+            ? max
+            : (cpuMode ? u.currentCPU : u.cardsPerTurn - u.cardsPlayedThisTurn);
         cur = Mathf.Clamp(cur, 0, max);
 
         int cells = Mathf.Clamp(max, 1, MaxCells);
@@ -544,7 +551,7 @@ public class ScrapUI : MonoBehaviour
 
         // Önizleme: seçili (hedeflenen) kart ya da fareyle üstüne gelinen kart
         CardData preview = null;
-        if (tm.CurrentState == TurnState.PlayerTurn && cm != null)
+        if (inCombat && tm.CurrentState == TurnState.PlayerTurn && cm != null)
             preview = cm.PendingCard != null ? cm.PendingCard : CardView.HoveredCard;
 
         int cost = preview == null ? 0 : (cpuMode ? preview.cpuCost : 1);
@@ -568,7 +575,12 @@ public class ScrapUI : MonoBehaviour
         cpuLabel.text = cpuMode ? "CPU" : "KART";
         cpuValue.text = cur + "/" + max;
 
-        if (cost > 0 && shortfall)
+        if (!inCombat)
+        {
+            cpuSub.text = "HAZIR";
+            cpuSub.color = HudArt.Dim;
+        }
+        else if (cost > 0 && shortfall)
         {
             cpuSub.text = "YETERSİZ";
             cpuSub.color = HudArt.Red;
@@ -587,11 +599,21 @@ public class ScrapUI : MonoBehaviour
 
     private static Unit FindPlayerCpuUnit(TurnManager tm)
     {
-        if (tm == null) return null;
         Unit fallback = null;
-        foreach (Unit u in tm.playerUnits)
+        if (tm != null)
         {
-            if (u == null) continue;
+            foreach (Unit u in tm.playerUnits)
+            {
+                if (u == null) continue;
+                if (u.isMainDrone) return u;
+                if (fallback == null && u.usesCpu) fallback = u;
+            }
+        }
+        if (fallback != null) return fallback;
+
+        foreach (Unit u in FindObjectsByType<Unit>(FindObjectsSortMode.None))
+        {
+            if (u == null || !u.isPlayerOwned) continue;
             if (u.isMainDrone) return u;
             if (fallback == null && u.usesCpu) fallback = u;
         }

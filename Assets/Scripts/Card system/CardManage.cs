@@ -15,10 +15,16 @@ public class CardManager : MonoBehaviour
     [SerializeField] private List<CardData> fixedCards = new List<CardData>();
 
     [Header("Ana Drone: Rastgele Kart")]
-    [Tooltip("Savaşta her tur başında bu havuzdan ağırlığa göre 1 kart çekilir. Oynanmayan rastgele kartlar elde birikir.")]
+    [Tooltip("Savaşta her tur başında bu havuzdan kurallara uygun 2 kart çekilir (1'i kesin Saldırı, aynı kart ve aynı CPU bedeli olamaz).")]
     [SerializeField] private List<WeightedCard> randomPool = new List<WeightedCard>();
-    [Tooltip("Elde en fazla kaç kart olabilir (sabit kartlar dahil).")]
+    [Tooltip("Savaşta her tur başında çekilen kart sayısı.")]
+    [SerializeField, Min(1)] private int cardsDrawnPerTurn = 2;
+    [Tooltip("Elde zaten bulunan bir kartın tekrar gelme ağırlık çarpanı (kopya başına).")]
+    [SerializeField, Range(0.05f, 1f)] private float duplicateWeightFactor = 0.30f;
+    [Tooltip("Elde en fazla kaç kart olabilir.")]
     [SerializeField, Min(1)] private int maxHandSize = 9;
+
+    public IReadOnlyList<WeightedCard> RandomPool => randomPool;
 
     [Header("Ana Drone: Oyun Başında Elde Olan Kartlar (isteğe bağlı)")]
     [SerializeField] private List<CardData> startingCards = new List<CardData>();
@@ -40,6 +46,11 @@ public class CardManager : MonoBehaviour
     private int pendingIndex = -1;
     private int clickConsumedFrame = -1;
     private ExplosiveBarrel hoveredBarrel;
+    private readonly List<SpriteRenderer> aoePreviewTiles = new List<SpriteRenderer>();
+    private Vector2Int lastAoePreviewCenter = new Vector2Int(int.MinValue, int.MinValue);
+    // "Önceki tur kart oynamadıysan yeni turda kart kazanamazsın" takibi
+    private bool hasCompletedCombatTurn;
+    private bool playedCardThisMainTurn;
 
     public bool IsTargeting => pendingCard != null;
     public CardData PendingCard => pendingCard;
@@ -53,7 +64,11 @@ public class CardManager : MonoBehaviour
         fixedCards.RemoveAll(c => c == null);
         startingCards.RemoveAll(c => c == null);
         randomPool.RemoveAll(w => w == null || w.card == null);
-        Hand.AddRange(startingCards);
+        foreach (CardData c in startingCards)
+        {
+            if (c.cardType == CardType.Summon) BlueprintInventory.Add(c);
+            else Hand.Add(c);
+        }
     }
 
     private void Start()
@@ -65,6 +80,9 @@ public class CardManager : MonoBehaviour
     private void OnDestroy()
     {
         ScrapInventory.OnChanged -= NotifyHandChanged;
+        for (int i = 0; i < aoePreviewTiles.Count; i++)
+            if (aoePreviewTiles[i] != null) Destroy(aoePreviewTiles[i].gameObject);
+        aoePreviewTiles.Clear();
     }
 
     private Unit GetMainUnit()
@@ -110,10 +128,12 @@ public class CardManager : MonoBehaviour
         }
     }
 
-    /// <summary>Ele kart ekler. El doluysa eklemez ve false döner (kart çağıranda kalır).</summary>
+    /// <summary>Ele kart ekler. Blueprintler artık kart eline değil BlueprintInventory'e gider. El doluysa eklemez ve false döner.</summary>
     public bool AddCard(CardData card)
     {
         if (card == null) return false;
+        if (card.cardType == CardType.Summon)
+            return BlueprintInventory.Add(card);
         if (!HasRoom) return false;
         Hand.Add(card);
         NotifyHandChanged();
@@ -133,9 +153,20 @@ public class CardManager : MonoBehaviour
         return n;
     }
 
+    /// <summary>Savaş bittiğinde kart çekme geçmişini sıfırlar (bir sonraki savaşın 1. turu normal 2 kart çeker).</summary>
+    public void OnCombatEnded()
+    {
+        hasCompletedCombatTurn = false;
+        playedCardThisMainTurn = false;
+    }
+
     /// <summary>
-    /// Ana drone'un tur başı: sabit kartlar elde yoksa geri gelir (birikmez, hep en başta durur),
-    /// savaştaysa havuzdan 1 rastgele kart çekilir (el doluysa çekilmez).
+    /// Ana drone'un tur başı:
+    /// - Savaşta önceki tur hiç kart oynamadıysa (ve elinde kart varsa) yeni kart kazanamaz.
+    /// - Aksi halde havuzdan toplam 2 kart çeker:
+    ///   1. kart mutlaka Saldırı kartıdır;
+    ///   2. kart tüm havuzdan çekilir ama 1. kartla aynı kart olamaz ve aynı CPU bedelinde olamaz;
+    ///   elde zaten olan kartların gelme ihtimali azalır; Şarj sadece sahada dost drone varsa gelebilir.
     /// </summary>
     public void OnPlayerTurnStart()
     {
@@ -149,47 +180,186 @@ public class CardManager : MonoBehaviour
         }
 
         bool inCombat = TurnManager.Instance != null && TurnManager.Instance.IsInCombat();
-        if (inCombat) DrawRandom();
+        if (inCombat)
+        {
+            // Önceki tur ana drone hiç kart oynamadıysa yeni kart gelmez (el tamamen boşsa kilitlenmeyi önlemek için izin verilir).
+            if (hasCompletedCombatTurn && !playedCardThisMainTurn && Hand.Count > 0)
+            {
+                Unit main = GetMainUnit();
+                if (main != null)
+                    FloatingText.Spawn(main.transform.position, "KART YOK (ÖNCEKİ TUR BOŞ)", new Color(1f, 0.58f, 0.35f), 1);
+            }
+            else
+            {
+                DrawTurnCards();
+            }
+
+            hasCompletedCombatTurn = true;
+            playedCardThisMainTurn = false;
+        }
 
         NotifyHandChanged();
     }
 
-    private void DrawRandom()
+    private void DrawTurnCards()
     {
-        CardData drawn = PickRandom();
-        if (drawn == null) return;
-
         Unit main = GetMainUnit();
         if (!HasRoom)
         {
             if (main != null) FloatingText.Spawn(main.transform.position, "EL DOLU", new Color(1f, 0.55f, 0.3f), 1);
             return;
         }
-        Hand.Add(drawn);
-        if (main != null) FloatingText.Spawn(main.transform.position, "+ " + drawn.cardName, new Color(0.75f, 0.9f, 1f), 1);
+
+        int drawCount = Mathf.Max(1, cardsDrawnPerTurn);
+        var drawnThisTurn = new List<CardData>(drawCount);
+
+        for (int slot = 0; slot < drawCount; slot++)
+        {
+            if (!HasRoom) break;
+
+            bool mustBeAttack = (slot == 0);
+            CardData picked = PickWeightedFromPool(mustBeAttack, drawnThisTurn);
+            // Çok dar özel havuzda CPU kısıtı yüzünden 2. kart bulunamazsa yalnızca aynı kart yasağıyla yedek dene.
+            if (picked == null && slot > 0)
+                picked = PickWeightedFromPool(false, drawnThisTurn, ignoreCpuConstraint: true);
+            if (picked == null) break;
+
+            Hand.Add(picked);
+            drawnThisTurn.Add(picked);
+        }
+
+        if (main != null && drawnThisTurn.Count > 0)
+        {
+            string label = drawnThisTurn.Count == 1
+                ? "+ " + drawnThisTurn[0].cardName
+                : "+ " + drawnThisTurn[0].cardName + " / " + drawnThisTurn[1].cardName;
+            FloatingText.Spawn(main.transform.position, label, new Color(0.75f, 0.92f, 1f), 1);
+        }
     }
 
-    private CardData PickRandom()
+    private CardData PickWeightedFromPool(bool attackOnly, List<CardData> alreadyDrawn, bool ignoreCpuConstraint = false)
     {
         bool hasAllies = HasAllyDrones();
-        bool Usable(WeightedCard w) => w != null && w.card != null && w.weight > 0 && (hasAllies || w.card.chargeAll <= 0);
+        var candidates = new List<(CardData card, float weight)>();
+        float total = 0f;
 
-        int total = 0;
-        foreach (WeightedCard w in randomPool) if (Usable(w)) total += w.weight;
-        if (total <= 0) return null;
-
-        int roll = UnityEngine.Random.Range(0, total);
         foreach (WeightedCard w in randomPool)
         {
-            if (!Usable(w)) continue;
-            if (roll < w.weight) return w.card;
-            roll -= w.weight;
+            if (w == null || w.card == null || w.weight <= 0) continue;
+            CardData c = w.card;
+
+            // Taunt ana drone'a gelemez (yalnızca Boss dost drone kullanır).
+            if (c.tauntTurns > 0) continue;
+            // Şarj kartı yalnızca sahada dost drone varsa gelebilir.
+            if (c.chargeAll > 0 && !hasAllies) continue;
+            if (attackOnly && c.cardType != CardType.Attack) continue;
+
+            if (alreadyDrawn != null && alreadyDrawn.Count > 0)
+            {
+                bool blocked = false;
+                for (int i = 0; i < alreadyDrawn.Count; i++)
+                {
+                    CardData prev = alreadyDrawn[i];
+                    if (prev == c) { blocked = true; break; }
+                    if (!ignoreCpuConstraint && prev.cpuCost == c.cpuCost) { blocked = true; break; }
+                }
+                if (blocked) continue;
+            }
+
+            // Zaten elde olan kartın gelme ihtimali daha azdır.
+            // Ayrıca elde herhangi bir savunma/kalkan kartı (Kalkan/Sıvışma) varsa yeni kalkan kartı birikmesin diye ek sönümleme uygulanır.
+            int ownedCopies = CountInHand(c);
+            float factor = ownedCopies <= 0 ? 1f : Mathf.Pow(duplicateWeightFactor, ownedCopies);
+            if (c.cardType == CardType.Defense)
+            {
+                int defenseInHand = CountDefenseInHand();
+                if (defenseInHand > 0) factor *= Mathf.Pow(0.45f, defenseInHand);
+            }
+            float effWeight = Mathf.Max(0.25f, w.weight * factor);
+
+            candidates.Add((c, effWeight));
+            total += effWeight;
         }
-        return null;
+
+        if (total <= 0f || candidates.Count == 0) return null;
+
+        float roll = UnityEngine.Random.Range(0f, total);
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            if (roll < candidates[i].weight) return candidates[i].card;
+            roll -= candidates[i].weight;
+        }
+        return candidates[candidates.Count - 1].card;
+    }
+
+    private int CountInHand(CardData card)
+    {
+        int count = 0;
+        for (int i = 0; i < Hand.Count; i++)
+            if (Hand[i] == card) count++;
+        return count;
+    }
+
+    private int CountDefenseInHand()
+    {
+        int count = 0;
+        for (int i = 0; i < Hand.Count; i++)
+            if (Hand[i] != null && Hand[i].cardType == CardType.Defense) count++;
+        return count;
+    }
+
+    /// <summary>Düşman ganimetleri için ana drone kart havuzundan ağırlıklı tek kart seçer (Yardım Çağrısı en nadir).</summary>
+    public CardData PickWeightedDropCard(List<CardData> allowedCards)
+    {
+        bool hasAllies = HasAllyDrones();
+        var candidates = new List<(CardData card, float weight)>();
+        float total = 0f;
+
+        if (allowedCards != null && allowedCards.Count > 0)
+        {
+            for (int i = 0; i < allowedCards.Count; i++)
+            {
+                CardData c = allowedCards[i];
+                if (c == null || c.tauntTurns > 0) continue;
+                if (c.chargeAll > 0 && !hasAllies) continue;
+
+                float baseWeight = GetPoolWeight(c);
+                int owned = CountInHand(c);
+                float factor = owned <= 0 ? 1f : Mathf.Pow(duplicateWeightFactor, owned);
+                if (c.cardType == CardType.Defense)
+                {
+                    int defenseInHand = CountDefenseInHand();
+                    if (defenseInHand > 0) factor *= Mathf.Pow(0.45f, defenseInHand);
+                }
+                float eff = Mathf.Max(0.25f, baseWeight * factor);
+                candidates.Add((c, eff));
+                total += eff;
+            }
+        }
+
+        if (total <= 0f || candidates.Count == 0) return null;
+
+        float roll = UnityEngine.Random.Range(0f, total);
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            if (roll < candidates[i].weight) return candidates[i].card;
+            roll -= candidates[i].weight;
+        }
+        return candidates[candidates.Count - 1].card;
+    }
+
+    private float GetPoolWeight(CardData card)
+    {
+        for (int i = 0; i < randomPool.Count; i++)
+        {
+            WeightedCard w = randomPool[i];
+            if (w != null && w.card == card && w.weight > 0) return w.weight;
+        }
+        return 10f;
     }
 
     /// <summary>Şarj gibi sadece dost drone'larla işe yarayan kartlar, sahada dost drone yokken çekilmez.</summary>
-    private static bool HasAllyDrones()
+    public static bool HasAllyDrones()
     {
         if (TurnManager.Instance == null) return false;
         foreach (Unit u in TurnManager.Instance.playerUnits)
@@ -221,8 +391,11 @@ public class CardManager : MonoBehaviour
         else if (unit.cardsPlayedThisTurn >= unit.EffectiveCardsPerTurn) return false;
 
         if (card.cardType == CardType.Summon && card.summonPrefab == null) return false;
-        // Ana drone kendini patlatırsa oyun biter; bu kart sadece dost drone'lar içindir.
+        // Ana drone kendini patlatamaz ve Taunt oynayamaz (Taunt yalnızca Boss dost drone'a aittir).
         if (card.selfDestruct && unit.isMainDrone) return false;
+        if (card.tauntTurns > 0 && unit.isMainDrone) return false;
+        // Şarj kartı sahada dost drone yoksa boşa harcanmasın.
+        if (card.chargeAll > 0 && !HasAllyDrones()) return false;
         return true;
     }
 
@@ -247,7 +420,17 @@ public class CardManager : MonoBehaviour
         }
 
         CancelTargeting();
-        if (!CanPlay(card)) { Sfx.Play("card_deny", 0.6f); NotifyHandChanged(); return; }
+        if (!CanPlay(card))
+        {
+            Sfx.Play("card_deny", 0.6f);
+            if (card != null && card.chargeAll > 0 && !HasAllyDrones())
+            {
+                Unit main = GetMainUnit() ?? GetActiveUnit();
+                if (main != null) FloatingText.Spawn(main.transform.position, "DOST DRONE YOK", new Color(1f, 0.52f, 0.35f), 1);
+            }
+            NotifyHandChanged();
+            return;
+        }
 
         switch (card.cardType)
         {
@@ -283,6 +466,7 @@ public class CardManager : MonoBehaviour
 
         if (fromMainHand)
         {
+            playedCardThisMainTurn = true;
             // Oynanan kopyayı kaldır (aynı karttan birden fazla varsa doğru olanı).
             if (handIndex >= 0 && handIndex < Hand.Count && Hand[handIndex] == card) Hand.RemoveAt(handIndex);
             else Hand.Remove(card);
@@ -294,11 +478,38 @@ public class CardManager : MonoBehaviour
         Unit unit = GetActiveUnit();
         if (unit == null) return;
 
+        // Yardım Çağrısı: boş kare yoksa CPU harcamadan reddet.
+        List<Vector2Int> multiSpots = null;
+        if (card.summonPrefabs != null && card.summonPrefabs.Length > 0)
+        {
+            multiSpots = FindOpenSpawnSpots(unit, card.summonPrefabs.Length);
+            if (multiSpots.Count == 0)
+            {
+                Sfx.Play("card_deny", 0.6f);
+                FloatingText.Spawn(unit.transform.position, "BOŞ KARE YOK", new Color(1f, 0.45f, 0.35f), 1);
+                NotifyHandChanged();
+                return;
+            }
+        }
+
         Pay(card, unit, handIndex);
         Sfx.Play("card_play", 0.6f);
         Vector3 pos = unit.transform.position;
 
         if (card.cardType == CardType.Defense && !card.shield.IsZero) unit.AddShield(card.RollShield());
+
+        if (card.bonusMovePercent > 0f)
+        {
+            int bonusMove = Mathf.Max(1, Mathf.CeilToInt(unit.maxMovement * card.bonusMovePercent));
+            unit.AddBonusMovement(bonusMove);
+            FloatingText.Spawn(pos, "+" + bonusMove + " HAREKET", new Color(0.45f, 1f, 0.72f), 1);
+        }
+
+        if (card.bonusCritChanceThisTurn > 0f)
+        {
+            unit.AddBonusCritChance(card.bonusCritChanceThisTurn);
+            FloatingText.Spawn(pos, "+%" + Mathf.RoundToInt(card.bonusCritChanceThisTurn * 100) + " KRİTİK!", new Color(1f, 0.86f, 0.28f), 1);
+        }
 
         if (card.tauntTurns > 0)
         {
@@ -332,6 +543,17 @@ public class CardManager : MonoBehaviour
                     }
                 }
             }
+        }
+
+        if (multiSpots != null && card.summonPrefabs != null)
+        {
+            int count = Mathf.Min(multiSpots.Count, card.summonPrefabs.Length);
+            for (int i = 0; i < count; i++)
+            {
+                if (card.summonPrefabs[i] != null)
+                    SpawnAllyPrefab(card.summonPrefabs[i], multiSpots[i]);
+            }
+            FloatingText.Spawn(pos, "YARDIM GELDİ!", new Color(1f, 0.88f, 0.35f), 1);
         }
 
         if (card.selfDestruct)
@@ -427,6 +649,7 @@ public class CardManager : MonoBehaviour
         }
 
         UpdateBarrelPreview();
+        UpdateAoePreview();
 
         if (SettingsMenu.IsOpen) return; // Ayarlar açıkken haritaya tıklanmasın
 
@@ -494,14 +717,20 @@ public class CardManager : MonoBehaviour
 
         if (RollHit(card, target.transform.position))
         {
+            Vector2Int targetCell = GridManager.Instance.GetGridPosition(target.transform.position);
+            float effectiveCrit = Mathf.Clamp01(card.critChance + attacker.bonusCritChanceThisTurn);
+
             if (card.stunChance > 0f && UnityEngine.Random.value <= card.stunChance)
             {
                 target.stunTurns = Mathf.Max(target.stunTurns, card.stunTurns);
                 FloatingText.Spawn(target.transform.position, "STUN!", new Color(1f, 0.9f, 0.3f), 1);
                 Sfx.Play("stun", 0.7f);
             }
-            int dmg = card.RollDamage(out bool crit, out float roll01);
+            int dmg = card.RollDamage(out bool crit, out float roll01, attacker.bonusCritChanceThisTurn);
             target.TakeDamage(dmg, crit, roll01);
+
+            if (card.aoeRadius > 0)
+                BlastUtil.ExplodeEnemiesOnly(targetCell, card.aoeRadius, card.damage, effectiveCrit, target);
         }
 
         NotifyHandChanged();
@@ -520,7 +749,16 @@ public class CardManager : MonoBehaviour
         HighlightManager.Instance.ClearHighlights();
 
         attacker.PlayAttack(card != null && card.range > 1);
-        if (RollHit(card, barrel.transform.position)) barrel.Explode();
+        Vector2Int barrelCell = barrel.Cell;
+        if (RollHit(card, barrel.transform.position))
+        {
+            barrel.Explode();
+            if (card.aoeRadius > 0)
+            {
+                float effectiveCrit = Mathf.Clamp01(card.critChance + attacker.bonusCritChanceThisTurn);
+                BlastUtil.ExplodeEnemiesOnly(barrelCell, card.aoeRadius, card.damage, effectiveCrit, null);
+            }
+        }
         NotifyHandChanged();
         AfterCardPlayed(attacker);
     }
@@ -565,11 +803,74 @@ public class CardManager : MonoBehaviour
             tm.EndPlayerTurn();
     }
 
-    private void PlaySummon(CardData card, int handIndex = -1)
+    /// <summary>
+    /// Sol ortadaki Blueprint HUD'ından bir dost drone çağrılabilir mi kontrol eder.
+    /// CPU harcamaz, sadece savaşta kendi sıramızdayken ve yeterli hurda varsa çağrılabilir.
+    /// </summary>
+    public bool CanSummonBlueprint(CardData bp, out string failReason)
     {
-        Unit caster = GetActiveUnit();
-        if (caster == null) return;
+        failReason = null;
+        if (bp == null || bp.summonPrefab == null) { failReason = "GEÇERSİZ BLUEPRINT"; return false; }
+        if (BlueprintInventory.GetCount(bp) <= 0) { failReason = "BLUEPRINT YOK"; return false; }
 
+        TurnManager tm = TurnManager.Instance;
+        if (tm == null || !tm.IsInCombat()) { failReason = "SADECE SAVAŞTA ÇAĞRILIR"; return false; }
+        if (tm.IsGameOver || tm.CurrentState != TurnState.PlayerTurn) { failReason = "SENİN SIRAN DEĞİL"; return false; }
+        if (SettingsMenu.IsOpen || DialogState.Active) { failReason = ""; return false; }
+
+        if (bp.scrapCost > ScrapInventory.Count)
+        {
+            failReason = $"YETERSİZ HURDA ({ScrapInventory.Count}/{bp.scrapCost})";
+            return false;
+        }
+
+        Unit caster = GetMainUnit() ?? GetActiveUnit();
+        if (caster == null || caster.IsDead) { failReason = "DRONE YOK"; return false; }
+        if (FindAdjacentSpawnSpot(caster) == null) { failReason = "BOŞ KARE YOK"; return false; }
+
+        return true;
+    }
+
+    public bool TrySummonBlueprint(CardData bp)
+    {
+        if (!CanSummonBlueprint(bp, out string reason))
+        {
+            Sfx.Play("card_deny", 0.6f);
+            Unit main = GetMainUnit() ?? GetActiveUnit();
+            if (main != null && !string.IsNullOrEmpty(reason))
+                FloatingText.Spawn(main.transform.position, reason, new Color(1f, 0.45f, 0.35f), 1);
+            return false;
+        }
+
+        Unit caster = GetMainUnit() ?? GetActiveUnit();
+        Vector2Int? spot = FindAdjacentSpawnSpot(caster);
+        if (spot == null)
+        {
+            Sfx.Play("card_deny", 0.6f);
+            return false;
+        }
+
+        CancelTargeting();
+
+        if (bp.scrapCost > 0 && !ScrapInventory.TrySpend(bp.scrapCost))
+        {
+            Sfx.Play("card_deny", 0.6f);
+            return false;
+        }
+        if (!BlueprintInventory.TryConsume(bp))
+        {
+            if (bp.scrapCost > 0) ScrapInventory.Add(bp.scrapCost);
+            return false;
+        }
+
+        SpawnAllyDrone(bp, spot.Value);
+        NotifyHandChanged();
+        return true;
+    }
+
+    private Vector2Int? FindAdjacentSpawnSpot(Unit caster)
+    {
+        if (caster == null || GridManager.Instance == null) return null;
         Vector2Int from = GridManager.Instance.GetGridPosition(caster.transform.position);
         Vector2Int[] dirs =
         {
@@ -577,16 +878,83 @@ public class CardManager : MonoBehaviour
             new Vector2Int(1, 1), new Vector2Int(-1, 1), new Vector2Int(1, -1), new Vector2Int(-1, -1)
         };
 
-        Vector2Int? spot = null;
         foreach (Vector2Int d in dirs)
         {
             Vector2Int c = from + d;
             Node n = GridManager.Instance.GetNode(c);
             if (n == null || !n.isWalkable || IsOccupied(c)) continue;
-            spot = c;
-            break;
+            return c;
+        }
+        return null;
+    }
+
+    private void SpawnAllyDrone(CardData card, Vector2Int spot)
+    {
+        if (card == null || card.summonPrefab == null) return;
+        SpawnAllyPrefab(card.summonPrefab, spot);
+    }
+
+    private void SpawnAllyPrefab(GameObject prefab, Vector2Int spot)
+    {
+        if (prefab == null || GridManager.Instance == null) return;
+        Sfx.Play("summon", 0.75f);
+        GameObject go = Instantiate(prefab, GridManager.Instance.GetWorldPosition(spot), Quaternion.identity);
+        Unit ally = go.GetComponent<Unit>();
+        if (ally != null)
+        {
+            ally.isPlayerOwned = true;
+            TurnManager.Instance.RegisterUnit(ally);
+            TurnManager.Instance.AddToPlayerQueue(ally);
+            if (TurnOrderUI.Instance != null) TurnOrderUI.Instance.AddUnitToQueue(ally);
+        }
+    }
+
+    /// <summary>Yardım Çağrısı için ana drone'un etrafındaki en yakın boş ve yürünür kareleri (BFS) bulur.</summary>
+    private List<Vector2Int> FindOpenSpawnSpots(Unit caster, int needed)
+    {
+        var spots = new List<Vector2Int>(needed);
+        if (caster == null || GridManager.Instance == null || needed <= 0) return spots;
+
+        GridManager gm = GridManager.Instance;
+        Vector2Int origin = gm.GetGridPosition(caster.transform.position);
+        var visited = new HashSet<Vector2Int> { origin };
+        var queue = new Queue<Vector2Int>();
+        queue.Enqueue(origin);
+
+        Vector2Int[] dirs =
+        {
+            Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down,
+            new Vector2Int(1, 1), new Vector2Int(-1, 1), new Vector2Int(1, -1), new Vector2Int(-1, -1)
+        };
+
+        while (queue.Count > 0 && spots.Count < needed)
+        {
+            Vector2Int cur = queue.Dequeue();
+            if (Mathf.Max(Mathf.Abs(cur.x - origin.x), Mathf.Abs(cur.y - origin.y)) >= 3) continue;
+
+            for (int i = 0; i < dirs.Length && spots.Count < needed; i++)
+            {
+                Vector2Int next = cur + dirs[i];
+                if (!visited.Add(next)) continue;
+
+                Node n = gm.GetNode(next);
+                if (n == null || !n.isWalkable) continue;
+                queue.Enqueue(next);
+
+                if (!IsOccupied(next))
+                    spots.Add(next);
+            }
         }
 
+        return spots;
+    }
+
+    private void PlaySummon(CardData card, int handIndex = -1)
+    {
+        Unit caster = GetActiveUnit();
+        if (caster == null) return;
+
+        Vector2Int? spot = FindAdjacentSpawnSpot(caster);
         if (spot == null)
         {
             Debug.Log("Drone çağıracak boş kare yok!");
@@ -596,18 +964,7 @@ public class CardManager : MonoBehaviour
         }
 
         Pay(card, caster, handIndex);
-
-        Sfx.Play("summon", 0.75f);
-        GameObject go = Instantiate(card.summonPrefab, GridManager.Instance.GetWorldPosition(spot.Value), Quaternion.identity);
-        Unit ally = go.GetComponent<Unit>();
-        if (ally != null)
-        {
-            ally.isPlayerOwned = true;
-            TurnManager.Instance.RegisterUnit(ally);
-            TurnManager.Instance.AddToPlayerQueue(ally);
-            if (TurnOrderUI.Instance != null) TurnOrderUI.Instance.AddUnitToQueue(ally);
-        }
-
+        SpawnAllyDrone(card, spot.Value);
         NotifyHandChanged();
         AfterCardPlayed(caster);
     }
@@ -654,6 +1011,74 @@ public class CardManager : MonoBehaviour
     {
         if (hoveredBarrel != null) hoveredBarrel.HidePreview();
         hoveredBarrel = null;
+        ClearAoePreview();
+    }
+
+    /// <summary>Patlatma Saldırısı gibi alan hasarlı saldırı kartları seçiliyken, fare hedef üstündeyse 2 karelik patlama alanını gösterir.</summary>
+    private void UpdateAoePreview()
+    {
+        if (pendingCard == null || pendingCard.aoeRadius <= 0 || Camera.main == null || GridManager.Instance == null ||
+            (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()))
+        {
+            ClearAoePreview();
+            return;
+        }
+
+        Vector2Int mouseCell = GridManager.Instance.GetGridPosition(Camera.main.ScreenToWorldPoint(Input.mousePosition));
+        bool validTarget = false;
+        foreach (Unit enemy in GetTargetsInRange(pendingCard))
+        {
+            if (GridManager.Instance.GetGridPosition(enemy.transform.position) == mouseCell)
+            {
+                validTarget = true;
+                break;
+            }
+        }
+        if (!validTarget)
+        {
+            foreach (ExplosiveBarrel b in GetBarrelsInRange(pendingCard))
+                if (b.Cell == mouseCell) { validTarget = true; break; }
+        }
+
+        if (!validTarget)
+        {
+            ClearAoePreview();
+            return;
+        }
+
+        if (mouseCell == lastAoePreviewCenter) return;
+        lastAoePreviewCenter = mouseCell;
+
+        GridManager gm = GridManager.Instance;
+        int r = pendingCard.aoeRadius;
+        List<Vector2Int> cells = new List<Vector2Int>();
+        for (int dx = -r; dx <= r; dx++)
+            for (int dy = -r; dy <= r; dy++)
+            {
+                Vector2Int c = mouseCell + new Vector2Int(dx, dy);
+                if (!gm.IsInsideGrid(c)) continue;
+                if (c != mouseCell && (gm.IsWall(c) || !gm.HasLineOfSight(mouseCell, c))) continue;
+                cells.Add(c);
+            }
+
+        Color col = new Color(1f, 0.32f, 0.10f, 0.36f);
+        while (aoePreviewTiles.Count < cells.Count)
+            aoePreviewTiles.Add(RuntimeArt.MakeSquare(null, "AoePreview", col, gm.CellSize * 0.94f, 6, Vector3.zero));
+
+        for (int i = 0; i < aoePreviewTiles.Count; i++)
+        {
+            bool on = i < cells.Count;
+            aoePreviewTiles[i].gameObject.SetActive(on);
+            if (on) aoePreviewTiles[i].transform.position = gm.GetWorldPosition(cells[i]);
+        }
+    }
+
+    private void ClearAoePreview()
+    {
+        if (lastAoePreviewCenter.x == int.MinValue) return;
+        lastAoePreviewCenter = new Vector2Int(int.MinValue, int.MinValue);
+        for (int i = 0; i < aoePreviewTiles.Count; i++)
+            if (aoePreviewTiles[i] != null) aoePreviewTiles[i].gameObject.SetActive(false);
     }
 
     private List<Unit> GetTargetsInRange(CardData card)

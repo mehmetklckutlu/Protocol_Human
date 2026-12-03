@@ -16,25 +16,28 @@ MonoBehaviour:
   cardType: 0
   icon: {fileID: 0}
   description: 
-  cpuCost: 2
+  cpuCost: 3
   scrapCost: 0
+  strongCard: 1
   damage:
-    min: 36
-    max: 46
+    min: 45
+    max: 60
   range: 1
   hitChance: 1
   critChance: 0.1
   stunChance: 0
   stunTurns: 1
+  aoeRadius: 0
   shield:
     min: 0
     max: 0
   tauntTurns: 0
-  heal:
-    min: 0
-    max: 0
+  bonusMovePercent: 0
   cpuRestore: 0
   chargeAll: 0
+  allyExtraCardsNextTurn: 0
+  bonusCritChanceThisTurn: 0
+  summonPrefabs: []
   selfDestruct: 0
   blastRadius: 2
   blastDamage:

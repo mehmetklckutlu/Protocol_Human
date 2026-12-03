@@ -494,14 +494,20 @@ public class CardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
         {
             case CardType.Attack:
                 L.Add((null, N(c.damage.ToString(), NumHex) + " Hasar"));
-                L.Add((HudArt.RangedIcon, "Menzil " + N(c.range.ToString(), NumHex)));
+                if (c.aoeRadius > 0) L.Add((HudArt.RangedIcon, "Menzil " + N(c.range.ToString(), NumHex) + " · Alan " + N(c.aoeRadius.ToString(), CritHex)));
+                else L.Add((HudArt.RangedIcon, "Menzil " + N(c.range.ToString(), NumHex)));
                 if (c.hitChance < 1f) L.Add((null, N("%" + Mathf.RoundToInt(c.hitChance * 100), NumHex) + " İsabet"));
                 if (c.stunChance > 0f) L.Add((HudArt.StunIcon, N("%" + Mathf.RoundToInt(c.stunChance * 100) + " Stun", StunHex) + " (" + c.stunTurns + " Tur)"));
                 if (c.critChance > 0f) L.Add((HudArt.CritIcon, N("%" + Mathf.RoundToInt(c.critChance * 100) + " Kritik", CritHex)));
                 break;
             case CardType.Defense:
                 L.Add((null, N(c.shield.ToString(), ShieldHex) + " Kalkan"));
-                if (c.tauntTurns > 0) { L.Add((HudArt.TauntIcon, N(c.tauntTurns.ToString(), NumHex) + " Tur Taunt")); L.Add((null, "Hedef çeker")); }
+                if (c.bonusMovePercent > 0f)
+                {
+                    L.Add((null, N("+%" + Mathf.RoundToInt(c.bonusMovePercent * 100), CpuHex) + " Hareket"));
+                    L.Add((null, "Bu tur için"));
+                }
+                else if (c.tauntTurns > 0) { L.Add((HudArt.TauntIcon, N(c.tauntTurns.ToString(), NumHex) + " Tur Taunt")); L.Add((null, "Hedef çeker")); }
                 else { L.Add((null, "Hasarı canından")); L.Add((null, "önce emer")); }
                 break;
             case CardType.Utility:
@@ -512,6 +518,16 @@ public class CardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
                     L.Add((null, "Alan " + N(c.blastRadius.ToString(), NumHex)));
                 }
                 else if (c.cpuRestore > 0) { L.Add((null, N("+" + c.cpuRestore, CpuHex) + " CPU")); L.Add((null, "Ana drone'a")); }
+                else if (c.bonusCritChanceThisTurn > 0f)
+                {
+                    L.Add((HudArt.CritIcon, N("+%" + Mathf.RoundToInt(c.bonusCritChanceThisTurn * 100) + " Kritik", CritHex)));
+                    L.Add((null, "Bu tur saldırılara"));
+                }
+                else if (c.summonPrefabs != null && c.summonPrefabs.Length > 0)
+                {
+                    L.Add((HudArt.GoldStarIcon, N("3 Dost Drone", NumHex)));
+                    L.Add((null, "Yakın · Uzak · Boss"));
+                }
                 else if (c.chargeAll > 0)
                 {
                     L.Add((null, N("+" + c.chargeAll, NumHex) + " Tur Şarj"));
@@ -713,7 +729,7 @@ public class CardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
             default: baseCol = utilityColor; break;
         }
         typeBase = baseCol;
-        cardStrong = card.strongCard || (card.cardType == CardType.Attack && card.cpuCost >= 2);
+        cardStrong = card.strongCard || (card.cardType == CardType.Attack && card.cpuCost >= 3);
         cardShort = !enoughCpu || !enoughScrapAll;
 
         if (background != null)

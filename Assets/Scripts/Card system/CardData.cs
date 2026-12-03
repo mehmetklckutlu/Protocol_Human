@@ -33,12 +33,16 @@ public class CardData : ScriptableObject
     [Range(0f, 1f)] public float stunChance = 0f;
     [Tooltip("Stun kaç tur sürer (hedef o kadar turunu kaçırır).")]
     [Min(1)] public int stunTurns = 1;
+    [Tooltip("0'dan büyükse: vurulan hedefin bu kadar kare etrafındaki tüm düşman ve varillere de alan hasarı verir (dost ateşi kapalı).")]
+    [Min(0)] public int aoeRadius = 0;
 
     [Header("Savunma Kartı")]
     [Tooltip("Oynanınca bu aralıktan rastgele kalkan kazanılır.")]
     public IntRange shield = new IntRange(12, 18);
     [Tooltip("0 değilse: kartı oynayan birim bu kadar tur düşmanların hedefi olur (taunt).")]
     [Min(0)] public int tauntTurns = 0;
+    [Tooltip("0'dan büyükse: bu tur maksimum hareketin bu oranı kadar fazladan hareket kazanılır (0.5 = +%50).")]
+    [Range(0f, 2f)] public float bonusMovePercent = 0f;
 
     [Header("Özel Kart (Utility)")]
     [Tooltip("Ana drone'un CPU'sunu bu kadar yeniler.")]
@@ -47,6 +51,10 @@ public class CardData : ScriptableObject
     [Min(0)] public int chargeAll = 0;
     [Tooltip("Tüm dost drone'lara bir sonraki turda fazladan bu kadar kart oynama hakkı verir (1 = toplam 2 kart).")]
     [Min(0)] public int allyExtraCardsNextTurn = 0;
+    [Tooltip("Bu tur saldırıların kritik vuruş ihtimalini bu kadar artırır (0.5 = +%50).")]
+    [Range(0f, 1f)] public float bonusCritChanceThisTurn = 0f;
+    [Tooltip("Doluysa: oynanınca listedeki tüm dost drone prefab'larını anında çağırır (Yardım Çağrısı).")]
+    public GameObject[] summonPrefabs;
     [Tooltip("Açık: kartı oynayan birim kendini patlatır. Ana drone bu kartı oynayamaz.")]
     public bool selfDestruct = false;
     [Min(0)] public int blastRadius = 2;
@@ -68,29 +76,22 @@ public class CardData : ScriptableObject
     /// Saldırı hasarı atar. Kritik gelirse hasar x1.5 olur.
     /// roll01: atılan değerin aralıktaki yeri (0 = en düşük, 1 = en yüksek), hasar yazısının boyutu için.
     /// </summary>
-    public int RollDamage(out bool crit, out float roll01)
+    public int RollDamage(out bool crit, out float roll01, float bonusCritChance = 0f)
     {
         int dmg = damage.Roll();
         roll01 = damage.Normalize(dmg);
-        crit = critChance > 0f && Random.value < critChance;
+        float effectiveCrit = Mathf.Clamp01(critChance + bonusCritChance);
+        crit = effectiveCrit > 0f && Random.value < effectiveCrit;
         if (crit) dmg = Mathf.RoundToInt(dmg * CritMultiplier);
         return dmg;
     }
 
     public int RollShield() => shield.Roll();
 
-    /// <summary>El doluyken (maks. kart sayısı) alınamayan kartın değerine yakın hurda karşılığını hesaplar.</summary>
+    /// <summary>El doluyken (maks. kart sayısı) alınamayan kartın hurda karşılığı: CPU bedeli kadar, en az 2 hurda.</summary>
     public int RollSalvageScrap()
     {
-        if (scrapCost > 0)
-        {
-            int lo = Mathf.Max(2, Mathf.RoundToInt(scrapCost * 0.7f));
-            int hi = Mathf.Max(lo, scrapCost);
-            return Random.Range(lo, hi + 1);
-        }
-        if (cardType == CardType.Summon) return Random.Range(4, 7);
-        if (strongCard || cpuCost >= 2) return Random.Range(3, 6);
-        return Random.Range(2, 4);
+        return Mathf.Max(2, cpuCost);
     }
 
     /// <summary>Kartın ortasında büyük yazan değer ("18-26" gibi). Boşsa gösterilmez.</summary>
@@ -106,6 +107,8 @@ public class CardData : ScriptableObject
                     if (selfDestruct) return blastDamage.ToString();
                     if (cpuRestore > 0) return "+" + cpuRestore;
                     if (chargeAll > 0) return "+" + chargeAll;
+                    if (bonusCritChanceThisTurn > 0f) return "+%" + Mathf.RoundToInt(bonusCritChanceThisTurn * 100);
+                    if (summonPrefabs != null && summonPrefabs.Length > 0) return summonPrefabs.Length + "x";
                     return "";
                 default: return "";
             }
@@ -121,18 +124,22 @@ public class CardData : ScriptableObject
         {
             case CardType.Attack:
                 text = $"<b>{damage} Hasar</b> · Menzil {range}";
+                if (aoeRadius > 0) text += $"\nAlan {aoeRadius} Kare (Düşman & Varil)";
                 if (hitChance < 1f) text += $"\n%{Mathf.RoundToInt(hitChance * 100)} İsabet";
                 if (stunChance > 0f) text += $"\n%{Mathf.RoundToInt(stunChance * 100)} Stun ({stunTurns} Tur)";
                 if (critChance > 0f) text += $"\n%{Mathf.RoundToInt(critChance * 100)} Kritik";
                 break;
             case CardType.Defense:
                 text = $"<b>{shield} Kalkan</b>";
-                if (tauntTurns > 0) text += $"\n{tauntTurns} Tur Taunt (Hedef Çeker)";
+                if (bonusMovePercent > 0f) text += $"\nBu tur <b>+%{Mathf.RoundToInt(bonusMovePercent * 100)} Hareket</b>";
+                else if (tauntTurns > 0) text += $"\n{tauntTurns} Tur Taunt (Hedef Çeker)";
                 else text += "\nHasarı canından önce emer";
                 break;
             case CardType.Utility:
                 if (selfDestruct) text = $"Kendini imha eder\nAlan {blastRadius} · <b>{blastDamage} Hasar</b>";
                 else if (cpuRestore > 0) text = $"Ana drone'a\n<b>+{cpuRestore} CPU</b> kazandırır";
+                else if (bonusCritChanceThisTurn > 0f) text = $"Bu tur saldırıların\n<b>+%{Mathf.RoundToInt(bonusCritChanceThisTurn * 100)} Kritik</b> kazanır";
+                else if (summonPrefabs != null && summonPrefabs.Length > 0) text = "Anında <b>Yakın, Uzak ve Boss</b>\ndost drone çağırır";
                 else if (chargeAll > 0)
                 {
                     text = $"Dost dronelara\n<b>+{chargeAll} Tur Şarj</b> verir";

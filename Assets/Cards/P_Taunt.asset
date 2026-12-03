@@ -18,6 +18,7 @@ MonoBehaviour:
   description: 
   cpuCost: 1
   scrapCost: 0
+  strongCard: 0
   damage:
     min: 0
     max: 0
@@ -26,15 +27,17 @@ MonoBehaviour:
   critChance: 0
   stunChance: 0
   stunTurns: 1
+  aoeRadius: 0
   shield:
     min: 22
     max: 30
   tauntTurns: 2
-  heal:
-    min: 0
-    max: 0
+  bonusMovePercent: 0
   cpuRestore: 0
   chargeAll: 0
+  allyExtraCardsNextTurn: 0
+  bonusCritChanceThisTurn: 0
+  summonPrefabs: []
   selfDestruct: 0
   blastRadius: 2
   blastDamage:

@@ -65,6 +65,7 @@ public static class GameWinUI
         Time.timeScale = 1f;
         ScrapInventory.Reset();
         FuelInventory.Reset();
+        BlueprintInventory.Reset();
         SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 
@@ -73,6 +74,7 @@ public static class GameWinUI
         Time.timeScale = 1f;
         ScrapInventory.Reset();
         FuelInventory.Reset();
+        BlueprintInventory.Reset();
         if (Application.CanStreamedLevelBeLoaded(MainMenuScene)) SceneManager.LoadScene(MainMenuScene);
         else SceneManager.LoadScene(0);
     }

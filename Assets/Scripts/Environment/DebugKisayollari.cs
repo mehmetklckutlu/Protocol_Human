@@ -48,7 +48,9 @@ public class DebugKisayollari : MonoBehaviour
         {
             CardData c = AssetDatabase.LoadAssetAtPath<CardData>(AssetDatabase.GUIDToAssetPath(guid));
             if (c == null) continue;
-            if (c.name.StartsWith("BP_") || c.name.StartsWith("P_"))
+            if (c.name.StartsWith("BP_") || c.cardType == CardType.Summon)
+                BlueprintInventory.Add(c);
+            else if (c.name.StartsWith("P_"))
                 CardManager.Instance.AddCard(c);
         }
         Debug.Log("F1: +100 hurda, tüm blueprint ve yerden bulunan kartlar eklendi.");

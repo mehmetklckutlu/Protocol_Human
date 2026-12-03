@@ -493,8 +493,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Unit
   isPlayerOwned: 0
-  maxHealth: 110
-  currentHealth: 110
+  maxHealth: 150
+  currentHealth: 150
   maxMovement: 3
   currentMovement: 0
   maxCPU: 2
@@ -505,8 +505,11 @@ MonoBehaviour:
   usesCpu: 1
   cardsPerTurn: 1
   cardsPlayedThisTurn: 0
+  bonusCardsNextTurn: 0
+  bonusCardsThisTurn: 0
   stunTurns: 0
   tauntTurns: 0
+  bonusCritChanceThisTurn: 0
   animator: {fileID: 0}
   maxDeathAnimTime: 2
 --- !u!114 &1995272634380976764
@@ -523,12 +526,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemyAI
   moveSpeed: 10
   attackDamage:
-    min: 12
-    max: 17
+    min: 20
+    max: 30
   attackRange: 1
   targetMode: 0
   visionRange: 10
-  alertAllyRange: 20
+  alertAllyRange: 11
   isAwake: 0
   obstacleLayer:
     serializedVersion: 2
@@ -549,20 +552,28 @@ MonoBehaviour:
   isAlly: 0
   charge: 3
   kit: []
+  endCombatScrap:
+    min: 0
+    max: 0
   scrap:
-    min: 6
+    min: 8
     max: 10
-  cardDropChance: 0.65
+  cardDropChance: 0.4
   dropCards:
+  - {fileID: 11400000, guid: f9b73892fb674ef458eb578e36b51035, type: 2}
+  - {fileID: 11400000, guid: f1d6c1014a1645442936ec7e3df59eac, type: 2}
   - {fileID: 11400000, guid: 69b07c09adeb62a4ab7c4e7d8707de53, type: 2}
   - {fileID: 11400000, guid: a798e41106505114891bc1c5600be8a4, type: 2}
   - {fileID: 11400000, guid: e2d2bad455e451e4a9bb3d31dc27940c, type: 2}
   - {fileID: 11400000, guid: 75661e14aa101cc41b2f560a51be3edd, type: 2}
-  - {fileID: 11400000, guid: b7ad3f7f037102349a0307c9e07b47dc, type: 2}
   - {fileID: 11400000, guid: de3dbaedeab24a34eb74bfbbc9478001, type: 2}
   - {fileID: 11400000, guid: 208a5d3920a003c448aa6692543998ec, type: 2}
+  - {fileID: 11400000, guid: c4a71001000040008000000000000001, type: 2}
+  - {fileID: 11400000, guid: c4a71001000040008000000000000002, type: 2}
+  - {fileID: 11400000, guid: c4a71001000040008000000000000003, type: 2}
+  - {fileID: 11400000, guid: c4a71001000040008000000000000004, type: 2}
   blueprint: {fileID: 11400000, guid: dee79491a5decb249a1a043cd2106bbd, type: 2}
-  blueprintChance: 0.55
+  blueprintChance: 0.32
 --- !u!95 &1389475650985021176
 Animator:
   serializedVersion: 7

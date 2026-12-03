@@ -370,8 +370,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Unit
   isPlayerOwned: 1
-  maxHealth: 50
-  currentHealth: 50
+  maxHealth: 60
+  currentHealth: 60
   maxMovement: 3
   currentMovement: 5
   maxCPU: 0
@@ -382,8 +382,11 @@ MonoBehaviour:
   usesCpu: 0
   cardsPerTurn: 1
   cardsPlayedThisTurn: 0
+  bonusCardsNextTurn: 0
+  bonusCardsThisTurn: 0
   stunTurns: 0
   tauntTurns: 0
+  bonusCritChanceThisTurn: 0
   animator: {fileID: 0}
   maxDeathAnimTime: 2
 --- !u!114 &7020641650798444922
@@ -402,9 +405,12 @@ MonoBehaviour:
   isAlly: 1
   charge: 3
   kit:
-  - {fileID: 11400000, guid: 94b7a46f94d2d5744a06c73bfb66c9d2, type: 2}
   - {fileID: 11400000, guid: f1d6c1014a1645442936ec7e3df59eac, type: 2}
-  - {fileID: 11400000, guid: 75661e14aa101cc41b2f560a51be3edd, type: 2}
+  - {fileID: 11400000, guid: 94b7a46f94d2d5744a06c73bfb66c9d2, type: 2}
+  - {fileID: 11400000, guid: 69b07c09adeb62a4ab7c4e7d8707de53, type: 2}
+  endCombatScrap:
+    min: 0
+    max: 0
   scrap:
     min: 2
     max: 4

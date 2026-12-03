@@ -105,23 +105,44 @@ public class DroneUnit : MonoBehaviour
     {
         if (isAlly) return;
 
+        // Yeni ganimet kuralı: düşman en fazla 1 kaynak düşürür
+        // (yalnızca Blueprint VEYA yalnızca Kart VEYA yalnızca Hurda — asla ikisi birden düşmez).
+        dropCards.RemoveAll(c => c == null || c.tauntTurns > 0);
+        float roll = Random.value;
+
+        if (blueprint != null && roll < blueprintChance)
+        {
+            LootPickup.Spawn(transform.position, 0, new List<CardData> { blueprint }, blueprint);
+            return;
+        }
+
+        if (dropCards.Count > 0 && roll < blueprintChance + cardDropChance)
+        {
+            CardData picked = CardManager.Instance != null
+                ? CardManager.Instance.PickWeightedDropCard(dropCards)
+                : PickFallbackDropCard();
+            if (picked != null)
+            {
+                LootPickup.Spawn(transform.position, 0, new List<CardData> { picked }, null);
+                return;
+            }
+        }
+
         int scrapAmount = scrap.Roll();
+        if (scrapAmount > 0)
+            LootPickup.Spawn(transform.position, scrapAmount, null, null);
+    }
 
-        dropCards.RemoveAll(c => c == null);
-        List<CardData> cards = new List<CardData>();
-        if (dropCards.Count > 0 && Random.value < cardDropChance)
+    private CardData PickFallbackDropCard()
+    {
+        bool hasAllies = CardManager.HasAllyDrones();
+        var usable = new List<CardData>();
+        foreach (CardData c in dropCards)
         {
-            CardData c = dropCards[Random.Range(0, dropCards.Count)];
-            if (c != null) cards.Add(c);
+            if (c == null || c.tauntTurns > 0) continue;
+            if (c.chargeAll > 0 && !hasAllies) continue;
+            usable.Add(c);
         }
-
-        bool bp = false;
-        if (blueprint != null && Random.value < blueprintChance)
-        {
-            cards.Add(blueprint);
-            bp = true;
-        }
-
-        LootPickup.Spawn(transform.position, scrapAmount, cards, bp ? blueprint : null);
+        return usable.Count > 0 ? usable[Random.Range(0, usable.Count)] : null;
     }
 }

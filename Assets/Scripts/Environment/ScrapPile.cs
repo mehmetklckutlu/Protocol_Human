@@ -7,11 +7,13 @@ public class ScrapPile : MonoBehaviour
 {
     [Header("Araştırma")]
     [Tooltip("Araştırmanın süresi (saniye). Hurda animasyonu bu süreye göre hızlanır/yavaşlar.")]
-    [SerializeField, Min(0.1f)] private float searchDuration = 2f;
+    [SerializeField, Min(0.1f)] private float searchDuration = 1.5f;
     [Tooltip("Araştırınca bulunan hurda (aralıktan rastgele).")]
-    [SerializeField] private IntRange scrap = new IntRange(2, 5);
-    [Tooltip("Araştırmada blueprint bulma ihtimali (0.25 = %25).")]
+    [SerializeField] private IntRange scrap = new IntRange(3, 6);
+    [Tooltip("Araştırmada blueprint bulma ihtimali (0.25 = %25). Kart ile aynı anda çıkamaz.")]
     [SerializeField, Range(0f, 1f)] private float blueprintChance = 0.25f;
+    [Tooltip("Araştırmada rastgele kart bulma ihtimali (0.25 = %25). Blueprint ile aynı anda çıkamaz.")]
+    [SerializeField, Range(0f, 1f)] private float cardChance = 0.25f;
     [Tooltip("Bulunabilecek blueprint kartları (rastgele biri seçilir).")]
     [SerializeField] private List<CardData> blueprints = new List<CardData>();
     [Tooltip("Açık: sadece savaş dışında araştırılabilir.")]
@@ -158,11 +160,17 @@ public class ScrapPile : MonoBehaviour
             FloatingText.Spawn(transform.position, "ULASILAMIYOR", new Color(1f, 0.6f, 0.3f));
     }
 
-    /// <summary>Kartı ele verir; el doluysa (9 kart) değerine yakın hurdaya çevirir.</summary>
+    /// <summary>Blueprint envantere gider; normal kartı ele verir, el doluysa hurdaya çevirir.</summary>
     private string GiveOrSalvage(CardData card, bool isBlueprint, ref int totalScrap)
     {
-        string label = (isBlueprint ? "Blueprint: " : "Kart: ") + card.cardName;
-        if (CardManager.Instance.AddCard(card))
+        if (isBlueprint || card.cardType == CardType.Summon)
+        {
+            BlueprintInventory.Add(card);
+            return "\n<color=#FF9E3D>Blueprint: " + BlueprintInventory.ShortName(card) + "</color>";
+        }
+
+        string label = "Kart: " + card.cardName;
+        if (CardManager.Instance != null && CardManager.Instance.AddCard(card))
             return "\n<color=#7CFF8A>" + label + "</color>";
 
         int salvage = card.RollSalvageScrap();
@@ -211,10 +219,17 @@ public class ScrapPile : MonoBehaviour
         Sfx.Play("scrap_found", 0.65f);
         string extra = "";
 
-        if (blueprints.Count > 0 && CardManager.Instance != null && Random.value < blueprintChance)
+        // %25 Blueprint VEYA %25 Rastgele Kart (ikisi asla aynı anda çıkmaz).
+        float bonusRoll = Random.value;
+        if (blueprints.Count > 0 && bonusRoll < blueprintChance)
         {
             CardData bp = blueprints[Random.Range(0, blueprints.Count)];
             if (bp != null) extra += GiveOrSalvage(bp, true, ref scrapAmount);
+        }
+        else if (cardChance > 0f && bonusRoll < blueprintChance + cardChance)
+        {
+            CardData card = PickRandomPoolCard();
+            if (card != null) extra += GiveOrSalvage(card, false, ref scrapAmount);
         }
 
         Node n = gm.GetNode(PileCell);
@@ -225,5 +240,19 @@ public class ScrapPile : MonoBehaviour
         ui.EndSearch();
         ui.ShowResult(scrapAmount, extra);
         Destroy(gameObject);
+    }
+
+    private static CardData PickRandomPoolCard()
+    {
+        CardManager cm = CardManager.Instance;
+        if (cm == null || cm.RandomPool == null || cm.RandomPool.Count == 0) return null;
+
+        var list = new List<CardData>(cm.RandomPool.Count);
+        for (int i = 0; i < cm.RandomPool.Count; i++)
+        {
+            WeightedCard w = cm.RandomPool[i];
+            if (w != null && w.card != null && w.weight > 0) list.Add(w.card);
+        }
+        return cm.PickWeightedDropCard(list);
     }
 }

@@ -892,6 +892,76 @@ public static class RuntimeArt
             FillRect(15, 11, 16, 19, Color.white);
             FillRect(12, 14, 19, 15, Color.white);
         }
+        else if (key.Contains("P_Sivisma"))
+        {
+            // Sıvışma: Kalkan + hızlı rüzgar/kaçış okları
+            for (int y = 6; y <= 25; y++)
+            {
+                int hw = y >= 15 ? 7 : Mathf.Clamp(y - 4, 2, 7);
+                for (int x = 19 - hw; x <= 19 + hw; x++)
+                {
+                    int dx = Mathf.Abs(x - 19);
+                    bool border = dx == hw || y == 6 || y == 25;
+                    bool rim = dx == hw - 1 || y == 24;
+                    if (border) Set(x, y, dark);
+                    else if (rim) Set(x, y, cyan);
+                    else Set(x, y, x < 19 ? new Color(0.22f, 0.78f, 1f, 1f) : cyanDark);
+                }
+            }
+            // Soldan hız çizgileri ve kaçış oku
+            DrawLine(3, 21, 10, 21, 0, green);
+            DrawLine(2, 16, 11, 16, 1, green);
+            DrawLine(4, 11, 10, 11, 0, cyan);
+            DrawLine(17, 16, 22, 16, 0, Color.white);
+            DrawLine(20, 19, 23, 16, 0, Color.white);
+            DrawLine(20, 13, 23, 16, 0, Color.white);
+        }
+        else if (key.Contains("P_Guclendirme"))
+        {
+            // Güçlendirme: Altın kritik yıldızı + yukarı güç okları
+            DrawCircle(16, 17, 7f, 9.5f, orange);
+            DrawCircle(16, 17, 3.5f, 6.5f, yellow);
+            DrawLine(16, 6, 16, 28, 1, yellow);
+            DrawLine(5, 17, 27, 17, 1, yellow);
+            DrawLine(16, 8, 16, 26, 0, Color.white);
+            DrawLine(7, 17, 25, 17, 0, Color.white);
+            // Köşe yükseliş okları
+            DrawLine(6, 7, 10, 11, 0, green);
+            DrawLine(26, 7, 22, 11, 0, green);
+            DrawLine(16, 28, 12, 24, 0, Color.white);
+            DrawLine(16, 28, 20, 24, 0, Color.white);
+        }
+        else if (key.Contains("P_Patlatma"))
+        {
+            // Patlatma Saldırısı: Uzaktan gelen füze/mermi + alan şok dalgası
+            DrawCircle(20, 16, 9f, 10.8f, red);
+            DrawCircle(20, 16, 5.5f, 8f, orange);
+            DrawCircle(20, 16, 2.5f, 5f, yellow);
+            DrawCircle(20, 16, 0f, 2.4f, Color.white);
+            // Patlama ışınları
+            DrawLine(20, 4, 20, 28, 0, yellow);
+            DrawLine(9, 16, 30, 16, 0, yellow);
+            DrawLine(12, 8, 28, 24, 0, orange);
+            DrawLine(12, 24, 28, 8, 0, orange);
+            // Soldan gelen roket izi
+            DrawLine(2, 16, 14, 16, 1, cyanDark);
+            DrawLine(3, 16, 15, 16, 0, cyan);
+        }
+        else if (key.Contains("P_YardimCagrisi"))
+        {
+            // Yardım Çağrısı: Sinyal kulesi + 3 dost drone sinyali
+            DrawCircle(16, 10, 9.5f, 11f, cyanDark);
+            DrawCircle(16, 10, 5.5f, 7f, cyan);
+            // Anten / sinyal verici
+            FillRect(14, 4, 18, 8, steel);
+            DrawLine(16, 8, 16, 15, 1, dark);
+            DrawLine(16, 8, 16, 15, 0, cyan);
+            DrawCircle(16, 16, 0f, 2.2f, yellow);
+            // Üstte 3 parlak dost drone silueti (Yakın, Boss, Uzak)
+            FillRect(5, 22, 10, 26, cyan); FillRect(6, 23, 9, 25, Color.white);
+            FillRect(13, 24, 19, 29, yellow); FillRect(14, 25, 18, 28, Color.white);
+            FillRect(22, 22, 27, 26, green); FillRect(23, 23, 26, 25, Color.white);
+        }
         else if (key.Contains("Patlat"))
         {
             // Kendini patlat: radyoaktif patlama çekirdeği

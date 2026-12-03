@@ -212,6 +212,8 @@ public class TurnManager : MonoBehaviour
         playerQueue.Clear();
         CurrentPlayerUnit = null;
 
+        if (CardManager.Instance != null) CardManager.Instance.OnCombatEnded();
+
         foreach (Unit player in playerUnits)
         {
             if (player != null) player.OnTurnStart();

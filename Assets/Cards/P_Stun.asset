@@ -12,27 +12,32 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f5a902a4eeefdbc48a6264f4c9bc9645, type: 3}
   m_Name: P_Stun
   m_EditorClassIdentifier: Assembly-CSharp::CardData
-  cardName: "Stun Sald\u0131r\u0131s\u0131"
+  cardName: "Sersemletme Sald\u0131r\u0131s\u0131"
   cardType: 0
   icon: {fileID: 0}
   description: 
-  cpuCost: 1
+  cpuCost: 2
   scrapCost: 0
   strongCard: 0
   damage:
-    min: 12
-    max: 16
+    min: 15
+    max: 30
   range: 1
   hitChance: 1
   critChance: 0.1
-  stunChance: 0.5
+  stunChance: 1
   stunTurns: 1
+  aoeRadius: 0
   shield:
     min: 0
     max: 0
   tauntTurns: 0
+  bonusMovePercent: 0
   cpuRestore: 0
   chargeAll: 0
+  allyExtraCardsNextTurn: 0
+  bonusCritChanceThisTurn: 0
+  summonPrefabs: []
   selfDestruct: 0
   blastRadius: 2
   blastDamage:

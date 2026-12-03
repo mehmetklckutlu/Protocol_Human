@@ -321,7 +321,7 @@ public static class ElevatorSystemSetup
         GameObject exitGo = new GameObject("ExitElevator");
         exitGo.transform.SetParent(root.transform, false);
         ExitElevator exit = exitGo.AddComponent<ExitElevator>();
-        exit.Configure(RectWorldCenter(elevX0, hallY1 + 1, 3, 2), 3, 2, scrap: 300);
+        exit.Configure(RectWorldCenter(elevX0, hallY1 + 1, 3, 2), 3, 2, scrap: 250);
 
         // Kuzey duvarın içine gömülü 3 ayrı fiziksel yakıt takma mekanizması (G, K, E)
         CreateSocket(root.transform, "FuseSocket_G", FuelType.G, CellWorld(fuseG_X, fuseWallY));

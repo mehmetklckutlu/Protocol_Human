@@ -525,6 +525,7 @@ public class SettingsMenu : MonoBehaviour
         Time.timeScale = 1f;
         ScrapInventory.Reset();
         FuelInventory.Reset();
+        BlueprintInventory.Reset();
         if (Application.CanStreamedLevelBeLoaded(MainMenuScene)) SceneManager.LoadScene(MainMenuScene);
         else SceneManager.LoadScene(0);
     }

@@ -21,7 +21,7 @@ public class EnemyAI : MonoBehaviour
     [Header("Görüş (Vision) ve Uyanma")]
     public int visionRange = 15;
     [Tooltip("Bu düşman oyuncuyu fark ettiğinde, bu menzildeki (duvar arkası olmayan) diğer düşmanlar da uyanır.")]
-    [Min(0)] public int alertAllyRange = 20;
+    [Min(0)] public int alertAllyRange = 11;
     public bool isAwake = false;
     public LayerMask obstacleLayer;
 
@@ -34,12 +34,47 @@ public class EnemyAI : MonoBehaviour
     {
         // Kontroller bütün düşmanlarda aynı karede yığılmasın.
         nextWakeCheck = Time.time + Random.value * WakeCheckInterval;
+        SyncMovementLimit();
         if (GridManager.Instance != null)
         {
             Vector2Int startGridPos = GridManager.Instance.GetGridPosition(transform.position);
             Vector3 snappedPos = GridManager.Instance.GetWorldPosition(startGridPos);
             snappedPos.z = snappedPos.y * 0.01f;
             transform.position = snappedPos;
+        }
+    }
+
+    /// <summary>
+    /// Normal düşmanlar ana drone'un staminasının 1 eksiği, Boss drone ise 2 eksiği kadar hareket eder.
+    /// </summary>
+    public int GetTurnMovementLimit()
+    {
+        int mainMove = 5;
+        if (TurnManager.Instance != null)
+        {
+            foreach (Unit p in TurnManager.Instance.playerUnits)
+            {
+                if (p != null && p.isMainDrone)
+                {
+                    mainMove = p.maxMovement;
+                    break;
+                }
+            }
+        }
+
+        DroneUnit drone = GetComponent<DroneUnit>();
+        int penalty = (drone != null && drone.droneType == DroneType.Boss) ? 2 : 1;
+        return Mathf.Max(1, mainMove - penalty);
+    }
+
+    private void SyncMovementLimit()
+    {
+        if (myUnit == null) return;
+        int limit = GetTurnMovementLimit();
+        if (myUnit.maxMovement != limit)
+        {
+            myUnit.maxMovement = limit;
+            myUnit.currentMovement = limit;
         }
     }
 
@@ -231,52 +266,32 @@ public class EnemyAI : MonoBehaviour
             yield break;
         }
 
-        bool hasAttackedThisTurn = false;
-        bool hasMovedThisTurn = false;
+        // Her turda ana drone'un staminasına göre hareket bütçesini yenile (normal: -1, boss: -2).
+        int moveLimit = GetTurnMovementLimit();
+        myUnit.maxMovement = moveLimit;
+        myUnit.currentMovement = moveLimit;
+        myUnit.UseMovement(0);
 
-        while (myUnit.currentCPU > 0)
+        Unit target = PickTarget();
+        if (target == null)
         {
-            Unit target = PickTarget();
-            if (target == null) break;
+            yield return CombatSpeed.Wait(0.5f);
+            yield break;
+        }
 
-            Vector2Int currentPos = GridManager.Instance.GetGridPosition(transform.position);
-            Vector2Int targetPos = GridManager.Instance.GetGridPosition(target.transform.position);
-            // Menzilde olmak yetmez: araya duvar giriyorsa saldıramaz, görüş açısı bulana kadar yürür.
-            bool canHit = CanHit(currentPos, targetPos);
+        Vector2Int currentPos = GridManager.Instance.GetGridPosition(transform.position);
+        Vector2Int targetPos = GridManager.Instance.GetGridPosition(target.transform.position);
+        bool canHit = CanHit(currentPos, targetPos);
 
-            if (canHit && !hasAttackedThisTurn)
+        // 1) Menzilde değilse (veya arada duvar varsa) hareket hakkı kadar hedefe yaklaş.
+        if (!canHit && myUnit.currentMovement > 0)
+        {
+            List<Node> path = FindPathToTarget(currentPos, targetPos);
+            if (path != null && path.Count > 0)
             {
-                Debug.Log($"<color=orange>{gameObject.name} SALDIRDI!</color>");
-                myUnit.UseCPU(1);
-                myUnit.PlayAttack(attackRange > 1);
-                int dmg = attackDamage.Roll();
-                target.TakeDamage(dmg, false, attackDamage.Normalize(dmg));
-                hasAttackedThisTurn = true;
-                yield return CombatSpeed.Wait(1.4f);
-            }
-            else if (!canHit)
-            {
-                List<Node> path = FindPathToTarget(currentPos, targetPos);
-                if (path == null || path.Count == 0) break;
+                if (path.Count > myUnit.currentMovement)
+                    path = path.GetRange(0, myUnit.currentMovement);
 
-                if (myUnit.currentMovement <= 0)
-                {
-                    Debug.Log($"<color=cyan>{gameObject.name} Dash yaptı (Hareket Yeniledi)!</color>");
-                    myUnit.UseCPU(1);
-                    myUnit.currentMovement = myUnit.maxMovement;
-                    FloatingText.Spawn(transform.position, "DASH", new Color(0.45f, 0.95f, 1f));
-                    yield return CombatSpeed.Wait(0.55f);
-                }
-                else if (!hasMovedThisTurn)
-                {
-                    myUnit.UseCPU(1);
-                    hasMovedThisTurn = true;
-                }
-
-                if (path.Count > myUnit.currentMovement) path = path.GetRange(0, myUnit.currentMovement);
-                if (path.Count == 0) break;
-
-                // Savaş hızı (1x / 2x / 4x) ile ölçeklenen sabit hızlı XY bütçe hareketi
                 int stepsMoved = 0;
                 float budget = 0f;
 
@@ -312,21 +327,31 @@ public class EnemyAI : MonoBehaviour
                     myUnit.UseMovement(1);
                     stepsMoved++;
 
-                    if (target != null && CanHit(currentPos, targetPos)) break;
+                    if (target != null && CanHit(currentPos, targetPos))
+                        break;
                 }
 
-                if (stepsMoved == 0) break;
-
-                // Yürüyüp menzile girdiyse saldırmadan önce hamlenin okunabilmesi için kısa duraklama
-                if (myUnit.currentCPU > 0 && !hasAttackedThisTurn && target != null && CanHit(currentPos, targetPos))
-                    yield return CombatSpeed.Wait(0.5f);
-            }
-            else
-            {
-                break;
+                if (stepsMoved > 0 && target != null && CanHit(currentPos, targetPos))
+                    yield return CombatSpeed.Wait(0.45f);
             }
         }
 
-        yield return CombatSpeed.Wait(0.95f);
+        // 2) Saldırabiliyorsa (menzilde ve görüş hattı açıksa) her zaman 1 kez saldır.
+        if (target == null || target.IsDead) target = PickTarget();
+        if (target != null && !target.IsDead)
+        {
+            currentPos = GridManager.Instance.GetGridPosition(transform.position);
+            targetPos = GridManager.Instance.GetGridPosition(target.transform.position);
+            if (CanHit(currentPos, targetPos))
+            {
+                Debug.Log($"<color=orange>{gameObject.name} SALDIRDI!</color>");
+                myUnit.PlayAttack(attackRange > 1);
+                int dmg = attackDamage.Roll();
+                target.TakeDamage(dmg, false, attackDamage.Normalize(dmg));
+                yield return CombatSpeed.Wait(1.25f);
+            }
+        }
+
+        yield return CombatSpeed.Wait(0.75f);
     }
 }

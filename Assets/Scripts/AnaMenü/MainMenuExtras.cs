@@ -1,15 +1,16 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Ana Menü'deki "AYARLAR" butonu için OYNA ve ÇIKIŞ butonlarıyla birebir aynı piksel-art dilinde
-/// (metalik çerçeve, 4 amber köşe perçini, iki yanda dikey parlak amber şerit ve gömülü piksel AYARLAR yazısı)
+/// Ana Menü'deki tüm butonlar (OYNA, AYARLAR, ÇIKIŞ) için birebir aynı piksel-art dilinde
+/// (metalik çerçeve, 4 renkli köşe perçini, iki yanda dikey parlak şerit ve aynı 5x7 gölgeli piksel yazı tipi)
 /// tek parça sprite üretir. Hem Edit Mode'da hem Play Mode'da hem de build'de sorunsuz çalışır.
 /// </summary>
 [ExecuteAlways]
 [RequireComponent(typeof(SpriteRenderer))]
 public class MainMenuExtras : MonoBehaviour
 {
-    private static Sprite cachedAyarlarButton;
+    private static readonly Dictionary<MenuButtonType, Sprite> cachedButtons = new Dictionary<MenuButtonType, Sprite>();
 
     private void OnEnable()
     {
@@ -25,17 +26,54 @@ public class MainMenuExtras : MonoBehaviour
     {
         SpriteRenderer sr = GetComponent<SpriteRenderer>();
         if (sr == null) return;
-        sr.sprite = GetAyarlarButtonSprite();
+        playButton pb = GetComponent<playButton>();
+        MenuButtonType type = pb != null ? pb.buttonType : MenuButtonType.Ayarlar;
+        sr.sprite = GetButtonSprite(type);
         if (sr.sortingOrder < 1) sr.sortingOrder = 1;
     }
 
-    /// <summary>
-    /// 134x40 piksel (40 PPU = 3.35 x 1.0 dünya birimi): OYNA ve ÇIKIŞ butonlarıyla aynı ölçü ve piksel-art stili.
-    /// </summary>
-    public static Sprite GetAyarlarButtonSprite()
-    {
-        if (cachedAyarlarButton != null) return cachedAyarlarButton;
+    public static Sprite GetAyarlarButtonSprite() => GetButtonSprite(MenuButtonType.Ayarlar);
 
+    /// <summary>
+    /// 134x40 piksel (40 PPU = 3.35 x 1.0 dünya birimi): OYNA, AYARLAR ve ÇIKIŞ butonları için
+    /// birebir aynı çerçeve ve aynı keskin piksel yazı tipiyle sprite üretir.
+    /// </summary>
+    public static Sprite GetButtonSprite(MenuButtonType type)
+    {
+        if (cachedButtons.TryGetValue(type, out Sprite existing) && existing != null)
+            return existing;
+
+        string label;
+        Color32 glow, bright, dark;
+        switch (type)
+        {
+            case MenuButtonType.Oyna:
+                label = "OYNA";
+                glow = new Color32(72, 226, 255, 255);
+                bright = new Color32(182, 248, 255, 255);
+                dark = new Color32(28, 132, 178, 255);
+                break;
+            case MenuButtonType.Cikis:
+                label = "ÇIKIŞ";
+                glow = new Color32(255, 112, 56, 255);
+                bright = new Color32(255, 194, 134, 255);
+                dark = new Color32(174, 52, 28, 255);
+                break;
+            default:
+                label = "AYARLAR";
+                glow = new Color32(255, 184, 51, 255);
+                bright = new Color32(255, 232, 132, 255);
+                dark = new Color32(176, 108, 22, 255);
+                break;
+        }
+
+        Sprite created = BuildButtonSprite("Buton_" + type + "_Sprite", label, glow, bright, dark);
+        cachedButtons[type] = created;
+        return created;
+    }
+
+    private static Sprite BuildButtonSprite(string spriteName, string label, Color32 accentGlow, Color32 accentBright, Color32 accentDark)
+    {
         const int w = 134, h = 40;
         Color32[] px = new Color32[w * h];
 
@@ -48,10 +86,6 @@ public class MainMenuExtras : MonoBehaviour
         Color32 bodyBot = new Color32(15, 22, 30, 255);
         Color32 innerShadow = new Color32(11, 16, 22, 255);
 
-        Color32 amberGlow = new Color32(255, 184, 51, 255);
-        Color32 amberBright = new Color32(255, 232, 132, 255);
-        Color32 amberDark = new Color32(176, 108, 22, 255);
-
         Color32 textWhite = new Color32(238, 246, 252, 255);
         Color32 textShade = new Color32(170, 188, 204, 255);
         Color32 textDrop = new Color32(8, 12, 18, 255);
@@ -62,7 +96,7 @@ public class MainMenuExtras : MonoBehaviour
             px[(h - 1 - ty) * w + x] = c;
         }
 
-        // 1) Dış yuvarlatılmış dikdörtgen gövde (OYNA / ÇIKIŞ ile aynı form)
+        // 1) Dış yuvarlatılmış dikdörtgen gövde
         for (int ty = 0; ty < h; ty++)
         {
             for (int x = 0; x < w; x++)
@@ -97,19 +131,19 @@ public class MainMenuExtras : MonoBehaviour
             }
         }
 
-        // 2) 4 köşede küçük parlak amber noktalar (OYNA'daki mavi / ÇIKIŞ'taki turuncu köşe perçinleri gibi)
+        // 2) 4 köşede küçük parlak perçin noktaları
         int[] rx = { 6, w - 8 };
         int[] ry = { 6, h - 8 };
         for (int i = 0; i < 2; i++)
             for (int j = 0; j < 2; j++)
             {
-                SetTop(rx[i], ry[j], amberGlow);
-                SetTop(rx[i] + 1, ry[j], amberGlow);
-                SetTop(rx[i], ry[j] + 1, amberDark);
-                SetTop(rx[i] + 1, ry[j] + 1, amberDark);
+                SetTop(rx[i], ry[j], accentGlow);
+                SetTop(rx[i] + 1, ry[j], accentGlow);
+                SetTop(rx[i], ry[j] + 1, accentDark);
+                SetTop(rx[i] + 1, ry[j] + 1, accentDark);
             }
 
-        // 3) Sol ve sağda dikey ışıklı amber barlar (OYNA / ÇIKIŞ ile birebir simetrik)
+        // 3) Sol ve sağda dikey ışıklı barlar
         int[] barX = { 9, w - 13 };
         for (int b = 0; b < 2; b++)
         {
@@ -119,30 +153,16 @@ public class MainMenuExtras : MonoBehaviour
                 {
                     bool edge = dx == 0 || dx == 3 || ty == 10 || ty == 29;
                     if (edge) SetTop(bx + dx, ty, outline);
-                    else if (ty <= 14) SetTop(bx + dx, ty, amberBright);
-                    else if (ty >= 26) SetTop(bx + dx, ty, amberDark);
-                    else SetTop(bx + dx, ty, amberGlow);
+                    else if (ty <= 14) SetTop(bx + dx, ty, accentBright);
+                    else if (ty >= 26) SetTop(bx + dx, ty, accentDark);
+                    else SetTop(bx + dx, ty, accentGlow);
                 }
         }
 
-        // 4) Ortada keskin piksel-art "AYARLAR" yazısı (5x7 glifler, 2x ölçek, gölgeli)
-        string[][] glyphs =
-        {
-            // A
-            new[] { ".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#" },
-            // Y
-            new[] { "#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.." },
-            // A
-            new[] { ".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#" },
-            // R
-            new[] { "####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#" },
-            // L
-            new[] { "#...", "#...", "#...", "#...", "#...", "#...", "####" },
-            // A
-            new[] { ".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#" },
-            // R
-            new[] { "####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#" },
-        };
+        // 4) Ortada keskin piksel-art yazı (AYARLAR ile birebir aynı 5x7 glif stili, 2x ölçek, gölgeli)
+        string[][] glyphs = new string[label.Length][];
+        for (int i = 0; i < label.Length; i++)
+            glyphs[i] = GetGlyph(label[i]);
 
         const int scale = 2;
         const int gap = 2;
@@ -150,6 +170,7 @@ public class MainMenuExtras : MonoBehaviour
         for (int i = 0; i < glyphs.Length; i++)
             totalW += glyphs[i][0].Length * scale + (i > 0 ? gap : 0);
 
+        // Gövde yüksekliği tüm butonlarda 7*scale = 14px hizalı; Ç/Ş alt çengeli 8. satırda oturur.
         int startX = (w - totalW) / 2;
         int startY = (h - 7 * scale) / 2;
 
@@ -189,14 +210,43 @@ public class MainMenuExtras : MonoBehaviour
         }
 
         Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
-        tex.name = "Buton_Ayarlar_Sprite";
+        tex.name = spriteName;
         tex.filterMode = FilterMode.Point;
         tex.wrapMode = TextureWrapMode.Clamp;
         tex.SetPixels32(px);
         tex.Apply(false);
 
-        cachedAyarlarButton = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 40f, 0, SpriteMeshType.FullRect);
-        cachedAyarlarButton.name = tex.name;
-        return cachedAyarlarButton;
+        Sprite sp = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 40f, 0, SpriteMeshType.FullRect);
+        sp.name = spriteName;
+        return sp;
+    }
+
+    private static string[] GetGlyph(char ch)
+    {
+        switch (ch)
+        {
+            case 'A':
+                return new[] { ".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#" };
+            case 'Y':
+                return new[] { "#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.." };
+            case 'R':
+                return new[] { "####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#" };
+            case 'L':
+                return new[] { "#...", "#...", "#...", "#...", "#...", "#...", "####" };
+            case 'O':
+                return new[] { ".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###." };
+            case 'N':
+                return new[] { "#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#" };
+            case 'Ç':
+                return new[] { ".###.", "#...#", "#....", "#....", "#....", "#...#", ".###.", "..#.." };
+            case 'I':
+                return new[] { "###", ".#.", ".#.", ".#.", ".#.", ".#.", "###" };
+            case 'K':
+                return new[] { "#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#" };
+            case 'Ş':
+                return new[] { ".####", "#....", "#....", ".###.", "....#", "....#", "####.", "..#.." };
+            default:
+                return new[] { "...", "...", "...", "...", "...", "...", "..." };
+        }
     }
 }

@@ -3,6 +3,7 @@ using UnityEngine.SceneManagement;
 
 public enum MenuButtonType { Oyna, Cikis, Ayarlar }
 
+[ExecuteAlways]
 [RequireComponent(typeof(SpriteRenderer))]
 public class playButton : MonoBehaviour
 {
@@ -23,15 +24,30 @@ public class playButton : MonoBehaviour
     private bool pressed;
     private bool wasHover;
 
+    private void OnEnable()
+    {
+        ApplyUnifiedSprite();
+    }
+
     private void Awake()
     {
-        sr = GetComponent<SpriteRenderer>();
+        ApplyUnifiedSprite();
         baseScale = transform.localScale;
-        baseColor = sr.color;
+        if (sr != null) baseColor = sr.color;
+    }
+
+    private void ApplyUnifiedSprite()
+    {
+        if (sr == null) sr = GetComponent<SpriteRenderer>();
+        if (sr == null) return;
+        // OYNA, AYARLAR ve ÇIKIŞ butonlarının hepsi aynı piksel yazı tipi ve çerçeveyi kullanır.
+        sr.sprite = MainMenuExtras.GetButtonSprite(buttonType);
+        if (sr.sortingOrder < 1) sr.sortingOrder = 1;
     }
 
     private void Update()
     {
+        if (!Application.isPlaying) return;
         if (cam == null) cam = Camera.main;
         if (cam == null) return;
 

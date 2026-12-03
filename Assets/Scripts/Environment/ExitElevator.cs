@@ -21,7 +21,7 @@ public class ExitElevator : MonoBehaviour
 
     [Header("Tamir Gereksinimleri")]
     [Tooltip("Asansörü tamir etmek için feda edilecek hurda miktarı.")]
-    [Min(0)] public int requiredScrap = 300;
+    [Min(0)] public int requiredScrap = 250;
     [Tooltip("Tamir işleminin süresi (saniye).")]
     [Min(0.2f)] public float repairDuration = 1.5f;
 
@@ -59,7 +59,7 @@ public class ExitElevator : MonoBehaviour
     private bool finished;
     private AudioSource repairLoop;
 
-    public void Configure(Vector3 worldCenter, int width = 3, int height = 2, int scrap = 300)
+    public void Configure(Vector3 worldCenter, int width = 3, int height = 2, int scrap = 250)
     {
         widthInCells = Mathf.Clamp(width, 2, 5);
         heightInCells = Mathf.Clamp(height, 2, 4);

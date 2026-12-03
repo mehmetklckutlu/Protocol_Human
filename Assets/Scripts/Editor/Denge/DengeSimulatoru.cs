@@ -75,15 +75,36 @@ public static class DengeSimulatoru
     private static void DrawRandom(Ctx ctx)
     {
         bool allies = ctx.allies.Any(a => a.hp > 0);
-        var pool = randomPool.Where(p => allies || p.card.chargeAll <= 0).ToList();
-        int total = pool.Sum(p => p.weight);
-        if (total <= 0) return;
-        int roll = ctx.rng.Next(total);
-        foreach (var p in pool)
+        CardData first = PickFromPool(ctx, allies, true, null);
+        if (first != null) Give(ctx, first);
+        CardData second = PickFromPool(ctx, allies, false, first);
+        if (second != null) Give(ctx, second);
+    }
+
+    private static CardData PickFromPool(Ctx ctx, bool allies, bool attackOnly, CardData prev)
+    {
+        var list = new List<(CardData card, double weight)>();
+        double total = 0;
+        foreach (var p in randomPool)
         {
-            if (roll < p.weight) { Give(ctx, p.card); return; }
-            roll -= p.weight;
+            if (p.card == null || p.weight <= 0 || p.card.tauntTurns > 0) continue;
+            if (!allies && p.card.chargeAll > 0) continue;
+            if (attackOnly && p.card.cardType != CardType.Attack) continue;
+            if (prev != null && (p.card == prev || p.card.cpuCost == prev.cpuCost)) continue;
+
+            int owned = ctx.loot.Count(c => c == p.card);
+            double w = System.Math.Max(0.25, p.weight * System.Math.Pow(0.30, owned));
+            list.Add((p.card, w));
+            total += w;
         }
+        if (total <= 0) return null;
+        double roll = ctx.rng.NextDouble() * total;
+        foreach (var item in list)
+        {
+            if (roll < item.weight) return item.card;
+            roll -= item.weight;
+        }
+        return list[list.Count - 1].card;
     }
 
     private struct PileInfo { public IntRange scrap; public float bpChance; public List<CardData> blueprints; }
@@ -402,13 +423,21 @@ public static class DengeSimulatoru
 
     private static void Loot(Ctx ctx, EnemyDef d)
     {
-        int s = Roll(ctx, d.scrap); ctx.scrap += s; ctx.scrapEarned += s;
-        if (d.drops.Count > 0 && ctx.rng.NextDouble() < d.cardDrop)
+        double roll = ctx.rng.NextDouble();
+        if (d.blueprint != null && roll < d.bpDrop)
+        {
+            ctx.blueprints++;
+            Give(ctx, d.blueprint);
+            return;
+        }
+        if (d.drops.Count > 0 && roll < d.bpDrop + d.cardDrop)
         {
             var c = d.drops[ctx.rng.Next(d.drops.Count)];
-            if (c != null) Give(ctx, c);
+            if (c != null) { Give(ctx, c); return; }
         }
-        if (d.blueprint != null && ctx.rng.NextDouble() < d.bpDrop) { ctx.blueprints++; Give(ctx, d.blueprint); }
+        int s = Roll(ctx, d.scrap);
+        ctx.scrap += s;
+        ctx.scrapEarned += s;
     }
 
     private static void EnemyTurn(Ctx ctx, List<Enemy> enemies)
@@ -417,30 +446,25 @@ public static class DengeSimulatoru
         {
             if (e.hp <= 0) continue;
             if (e.stun > 0) { e.stun--; continue; }
-            int cpu = 2; bool attacked = false;
-            while (cpu > 0)
+
+            // 1) Menzilde değilse hareket hakkı kadar yaklaş (normal: stamina-1, boss: stamina-2)
+            if (e.dist > e.def.range)
+                e.dist = Mathf.Max(e.def.range, e.dist - e.def.move);
+
+            // 2) Menzildeyse her zaman 1 kez saldır
+            if (e.dist <= e.def.range)
             {
-                if (e.dist <= e.def.range && !attacked)
+                int dmg = Roll(ctx, e.def.dmg);
+                Ally a = PickAllyTarget(ctx, e);
+                if (a != null)
                 {
-                    cpu--; attacked = true;
-                    int dmg = Roll(ctx, e.def.dmg);
-                    Ally a = PickAllyTarget(ctx, e);
-                    if (a != null)
-                    {
-                        int ab = Mathf.Min(a.shield, dmg); a.shield -= ab; a.hp -= dmg - ab;
-                        continue;
-                    }
-                    int absorbed = Mathf.Min(ctx.shield, dmg);
-                    ctx.shield -= absorbed; dmg -= absorbed;
-                    ctx.hp -= dmg; ctx.dmgTaken += dmg;
-                    if (ctx.hp <= 0) return;
+                    int ab = Mathf.Min(a.shield, dmg); a.shield -= ab; a.hp -= dmg - ab;
+                    continue;
                 }
-                else if (e.dist > e.def.range)
-                {
-                    cpu--;
-                    e.dist = Mathf.Max(e.def.range, e.dist - e.def.move);
-                }
-                else break;
+                int absorbed = Mathf.Min(ctx.shield, dmg);
+                ctx.shield -= absorbed; dmg -= absorbed;
+                ctx.hp -= dmg; ctx.dmgTaken += dmg;
+                if (ctx.hp <= 0) return;
             }
         }
     }

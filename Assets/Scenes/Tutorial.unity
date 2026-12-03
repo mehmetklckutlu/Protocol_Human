@@ -10196,6 +10196,7 @@ MonoBehaviour:
   overlap: 0.7
   hiddenFraction: 0.5
   yukseklikAyari: 85
+  seciliAltBosluk: 0.5
 --- !u!1 &1165805061
 GameObject:
   m_ObjectHideFlags: 0
@@ -10501,8 +10502,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Unit
   isPlayerOwned: 1
-  maxHealth: 160
-  currentHealth: 160
+  maxHealth: 200
+  currentHealth: 200
   maxMovement: 5
   currentMovement: 5
   maxCPU: 5
@@ -10517,6 +10518,7 @@ MonoBehaviour:
   bonusCardsThisTurn: 0
   stunTurns: 0
   tauntTurns: 0
+  bonusCritChanceThisTurn: 0
   animator: {fileID: 0}
   maxDeathAnimTime: 2
 --- !u!95 &1233304730
@@ -31250,24 +31252,34 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 03f525cfe8941644da8e993e53f593dc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CardManage
-  fixedCards:
-  - {fileID: 11400000, guid: f9b73892fb674ef458eb578e36b51035, type: 2}
-  - {fileID: 11400000, guid: f1d6c1014a1645442936ec7e3df59eac, type: 2}
+  fixedCards: []
   randomPool:
+  - card: {fileID: 11400000, guid: f9b73892fb674ef458eb578e36b51035, type: 2}
+    weight: 20
+  - card: {fileID: 11400000, guid: f1d6c1014a1645442936ec7e3df59eac, type: 2}
+    weight: 18
   - card: {fileID: 11400000, guid: 69b07c09adeb62a4ab7c4e7d8707de53, type: 2}
-    weight: 25
-  - card: {fileID: 11400000, guid: a798e41106505114891bc1c5600be8a4, type: 2}
-    weight: 15
-  - card: {fileID: 11400000, guid: e2d2bad455e451e4a9bb3d31dc27940c, type: 2}
-    weight: 15
+    weight: 26
   - card: {fileID: 11400000, guid: 75661e14aa101cc41b2f560a51be3edd, type: 2}
-    weight: 15
-  - card: {fileID: 11400000, guid: b7ad3f7f037102349a0307c9e07b47dc, type: 2}
-    weight: 12
+    weight: 16
+  - card: {fileID: 11400000, guid: e2d2bad455e451e4a9bb3d31dc27940c, type: 2}
+    weight: 14
   - card: {fileID: 11400000, guid: de3dbaedeab24a34eb74bfbbc9478001, type: 2}
-    weight: 10
+    weight: 18
+  - card: {fileID: 11400000, guid: a798e41106505114891bc1c5600be8a4, type: 2}
+    weight: 12
   - card: {fileID: 11400000, guid: 208a5d3920a003c448aa6692543998ec, type: 2}
+    weight: 20
+  - card: {fileID: 11400000, guid: c4a71001000040008000000000000001, type: 2}
+    weight: 20
+  - card: {fileID: 11400000, guid: c4a71001000040008000000000000002, type: 2}
+    weight: 18
+  - card: {fileID: 11400000, guid: c4a71001000040008000000000000003, type: 2}
     weight: 10
+  - card: {fileID: 11400000, guid: c4a71001000040008000000000000004, type: 2}
+    weight: 3
+  cardsDrawnPerTurn: 2
+  duplicateWeightFactor: 0.3
   maxHandSize: 9
   startingCards: []
   allyAutoEndDelay: 0.6

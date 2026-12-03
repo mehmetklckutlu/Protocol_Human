@@ -5,6 +5,20 @@ public static class BlastUtil
 {
     public static void Explode(Vector2Int center, int radius, IntRange damage, Unit exclude)
     {
+        ExplodeInternal(center, radius, damage, 0f, exclude, true);
+    }
+
+    /// <summary>
+    /// Patlatma Saldırısı gibi oyuncu kartları için dost ateşi kapalı alan patlaması:
+    /// yalnızca düşmanlara (kritik şanslı) ve patlayıcı varillere vurur.
+    /// </summary>
+    public static void ExplodeEnemiesOnly(Vector2Int center, int radius, IntRange damage, float critChance, Unit exclude = null)
+    {
+        ExplodeInternal(center, radius, damage, critChance, exclude, false);
+    }
+
+    private static void ExplodeInternal(Vector2Int center, int radius, IntRange damage, float critChance, Unit exclude, bool hitPlayers)
+    {
         GridManager gm = GridManager.Instance;
         if (gm == null) return;
 
@@ -29,21 +43,27 @@ public static class BlastUtil
         TurnManager tm = TurnManager.Instance;
         if (tm != null)
         {
-            Damage(new List<Unit>(tm.playerUnits), set, damage, exclude);
-            Damage(new List<Unit>(tm.enemyUnits), set, damage, exclude);
+            if (hitPlayers) Damage(new List<Unit>(tm.playerUnits), set, damage, critChance, exclude);
+            Damage(new List<Unit>(tm.enemyUnits), set, damage, critChance, exclude);
         }
 
         foreach (ExplosiveBarrel b in new List<ExplosiveBarrel>(ExplosiveBarrel.All))
             if (b != null && set.Contains(b.Cell)) b.ExplodeDelayed();
     }
 
-    private static void Damage(List<Unit> units, HashSet<Vector2Int> area, IntRange damage, Unit exclude)
+    private static void Damage(List<Unit> units, HashSet<Vector2Int> area, IntRange damage, float critChance, Unit exclude)
     {
         foreach (Unit u in units)
         {
             if (u == null || u == exclude) continue;
             if (area.Contains(GridManager.Instance.GetGridPosition(u.transform.position)))
-                u.TakeDamage(damage.Roll(), false, 0.8f);
+            {
+                int dmg = damage.Roll();
+                float roll01 = damage.Normalize(dmg);
+                bool crit = critChance > 0f && Random.value < critChance;
+                if (crit) dmg = Mathf.RoundToInt(dmg * CardData.CritMultiplier);
+                u.TakeDamage(dmg, crit, roll01);
+            }
         }
     }
 }

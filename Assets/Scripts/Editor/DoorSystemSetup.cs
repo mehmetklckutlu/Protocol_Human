@@ -363,16 +363,16 @@ public static class DoorSystemSetup
             removedDuplicates++;
         }
 
-        // Çıkış asansörü tamir bedelini 300 hurda olarak güncelle
+        // Çıkış asansörü tamir bedelini 250 hurda olarak güncelle
         int elevatorUpdated = 0;
         foreach (GameObject r in scene.GetRootGameObjects())
         {
             foreach (ExitElevator exit in r.GetComponentsInChildren<ExitElevator>(true))
             {
-                if (exit != null && exit.requiredScrap != 300)
+                if (exit != null && exit.requiredScrap != 250)
                 {
-                    Undo.RecordObject(exit, "Set ExitElevator Scrap 300");
-                    exit.requiredScrap = 300;
+                    Undo.RecordObject(exit, "Set ExitElevator Scrap 250");
+                    exit.requiredScrap = 250;
                     EditorUtility.SetDirty(exit);
                     elevatorUpdated++;
                 }
@@ -382,7 +382,7 @@ public static class DoorSystemSetup
         Debug.Log($"<color=#7CFF8A>[Kapılar]</color> '{scene.name}' içindeki {doors.Count} kapı kontrol edildi: " +
                   $"{fittedCount} kapının yön/boyut/konumu düzeltildi" +
                   (removedDuplicates > 0 ? $", üst üste binen {removedDuplicates} eski standart kapı kaldırıldı" : "") +
-                  (elevatorUpdated > 0 ? ", Çıkış Asansörü tamir bedeli 300 Hurda yapıldı." : "."));
+                  (elevatorUpdated > 0 ? ", Çıkış Asansörü tamir bedeli 250 Hurda yapıldı." : "."));
 
         return fittedCount + removedDuplicates + elevatorUpdated;
     }

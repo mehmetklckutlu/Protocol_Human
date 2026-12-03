@@ -174,6 +174,37 @@ public static class HudArt
     public static Sprite CritIcon => Icon("i_crit", CritRows);
     public static Sprite GoldStarIcon => Icon("i_gstar", GoldStarRows);
 
+    // ---- can / kalkan HUD ikonları (9x9) ----
+    // Beyaz gövdeli kalp: Image.color ile can barı rengine göre (yeşil→sarı→kırmızı) boyanır.
+    private static readonly string[] HeartHudRows =
+    {
+        ".KKK.KKK.",
+        "KWWWKWWWK",
+        "KWWWWWWWK",
+        "KWWWWWWWK",
+        "KWWWWWWWK",
+        ".KWWWWWK.",
+        "..KWWWK..",
+        "...KWK...",
+        "....K....",
+    };
+
+    private static readonly string[] ShieldHudRows =
+    {
+        "KKKKKKKKK",
+        "KCCCCCCCK",
+        "KCCWWWCCK",
+        "KCCWWWCCK",
+        "KCcccccCK",
+        ".KCcccCK.",
+        "..KCcCK..",
+        "...KCK...",
+        "....K....",
+    };
+
+    public static Sprite HeartHudIcon => Icon("i_hud_heart", HeartHudRows);
+    public static Sprite ShieldHudIcon => Icon("i_hud_shield", ShieldHudRows);
+
 
     // ---- ayarlar menüsü ikonları (beyaz; Image.color ile renklenir) ----
     private static readonly string[] SpeakerRows = { "....KK...", "...KWK.W.", "KKKWWK..W", "KWWWWK.W.", "KWWWWK.W.", "KKKWWK..W", "...KWK.W.", "....KK..." };
