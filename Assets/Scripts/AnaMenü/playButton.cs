@@ -1,7 +1,8 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 
-public enum MenuButtonType { Oyna, Cikis, Ayarlar }
+public enum MenuButtonType { Oyna, Cikis, Ayarlar, Protocol }
 
 [ExecuteAlways]
 [RequireComponent(typeof(SpriteRenderer))]
@@ -36,11 +37,11 @@ public class playButton : MonoBehaviour
         if (sr != null) baseColor = sr.color;
     }
 
-    private void ApplyUnifiedSprite()
+    public void ApplyUnifiedSprite()
     {
         if (sr == null) sr = GetComponent<SpriteRenderer>();
         if (sr == null) return;
-        // OYNA, AYARLAR ve ÇIKIŞ butonlarının hepsi aynı piksel yazı tipi ve çerçeveyi kullanır.
+        // OYNA, AYARLAR, PROTOCOL ve ÇIKIŞ butonlarının hepsi aynı piksel yazı tipi ve çerçeveyi kullanır.
         sr.sprite = MainMenuExtras.GetButtonSprite(buttonType);
         if (sr.sortingOrder < 1) sr.sortingOrder = 1;
     }
@@ -51,7 +52,9 @@ public class playButton : MonoBehaviour
         if (cam == null) cam = Camera.main;
         if (cam == null) return;
 
-        bool hover = !SettingsMenu.IsOpen && IsMouseOver();
+        bool blocked = SettingsMenu.IsOpen || PlayerNamePromptUI.IsOpen || Leaderboard.IsOverlayOpen || ProtocolInfoUI.IsOpen
+                       || (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject());
+        bool hover = !blocked && IsMouseOver();
         if (hover && !wasHover) Sfx.Play("ui_hover", 0.5f);
         wasHover = hover;
 
@@ -81,8 +84,9 @@ public class playButton : MonoBehaviour
     private void Click()
     {
         Sfx.Play("ui_click", 0.7f);
-        if (buttonType == MenuButtonType.Oyna) PlayGame();
+        if (buttonType == MenuButtonType.Oyna) PlayerNamePromptUI.Show(PlayGame);
         else if (buttonType == MenuButtonType.Ayarlar) SettingsMenu.Toggle();
+        else if (buttonType == MenuButtonType.Protocol) ProtocolInfoUI.Show();
         else ExitGame();
     }
 

@@ -1,70 +1,78 @@
-using System.Collections.Generic;
+using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// Çıkış asansörü tamir edilip binildiğinde gösterilen Zafer / Oyun Sonu ekranı.
+/// Çıkış asansörü tamir edilip binildiğinde gösterilen Zafer / Arşiv Kurtarıldı ekranı.
 /// </summary>
 public static class GameWinUI
 {
     public const string MainMenuScene = "AnaMenü";
+    public static bool IsOpen => GameObject.Find("GameWinCanvas") != null;
+    private static Action flushPendingName;
 
     public static void Show()
     {
         if (GameObject.Find("GameWinCanvas") != null) return;
+        flushPendingName = null;
 
-        // Süreyi dondur ve (ana seviyedeyse) skor tablosuna yaz
         float runTime = RunTimer.Stop();
         bool timed = RunTimer.IsTimedRun && runTime > 0.5f;
         int rank = -1;
         long entryId = timed ? Leaderboard.Submit(runTime, Leaderboard.LastName, out rank) : -1;
 
         if (TurnManager.Instance != null) TurnManager.Instance.GameOver(false);
-
         Sfx.Play("mission_ready", 0.9f, 0f, 0.5f);
 
         Canvas canvas = HudUI.MakeCanvas("GameWinCanvas", 520);
         GameObject canvasGo = canvas.gameObject;
+        ScreenArt.AddDim(canvasGo.transform, 0.85f);
 
-        GameObject bg = new GameObject("Dim", typeof(RectTransform), typeof(Image));
-        bg.transform.SetParent(canvasGo.transform, false);
-        HudUI.Stretch((RectTransform)bg.transform);
-        bg.GetComponent<Image>().color = new Color(0f, 0.02f, 0.03f, 0.82f);
-
-        Image frame = HudUI.Panel(canvasGo.transform, "Frame", new Color32(40, 150, 80, 255), new Color32(8, 28, 22, 244));
+        float W = timed ? 980f : 880f;
+        float H = timed ? 748f : 480f;
+        Image frame = HudUI.Panel(canvasGo.transform, "Frame", new Color32(46, 156, 92, 255), ScreenArt.BgDeep);
         frame.raycastTarget = true;
-        float frameH = timed ? 800f : 440f;
-        HudUI.Place(frame.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820f, frameH));
-        HudUI.Accent(frame.transform, (Color)HudArt.Green, 140f);
+        HudUI.Place(frame.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, H));
+        ScreenArt.AddScanlines(frame.transform, 0.04f);
+        ScreenArt.AddTopBar(frame.transform, W, "PROTOKOL: HUMAN // DENEY TAMAMLANDI",
+            Leaderboard.FormatPlayerText("ÖRNEK: PH-01"), (Color)HudArt.Green);
 
-        TMP_Text status = HudUI.Text(frame.transform, "Status", "ÇIKIŞ ASANSÖRÜ AKTİF · YÜZEYE ULAŞILDI", 20,
-            (Color)HudArt.Dim, TextAlignmentOptions.Center, 12f);
-        status.textWrappingMode = TextWrappingModes.NoWrap;
-        HudUI.Place(status.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -34f), new Vector2(740f, 30f));
+        // Üst hikaye & zafer bandı
+        Image emblemCard = ScreenArt.AddInsetCard(frame.transform, "AscentCard", new Color32(38, 120, 74, 255), ScreenArt.Surface, 32f, -62f, 184f, 196f);
+        ScreenArt.AddArt(emblemCard.transform, "AscentArt", ScreenArt.ArchiveAscentEmblem, 28f, -20f, 128f, 120f);
+        TMP_Text cap = HudUI.Text(emblemCard.transform, "AscentCap", "TEST BAŞARILI", 15, (Color)HudArt.Green, TextAlignmentOptions.Center, 11f);
+        cap.fontStyle = FontStyles.Bold;
+        cap.textWrappingMode = TextWrappingModes.NoWrap;
+        ScreenArt.TopPlace(cap.rectTransform, 10f, -152f, 164f, 28f);
 
-        TMP_Text title = HudUI.Text(frame.transform, "Title", "GÖREV TAMAMLANDI", 68, (Color)HudArt.Green,
-            TextAlignmentOptions.Center, 36f);
+        float rightW = W - 240f - 32f;
+        TMP_Text title = HudUI.Text(frame.transform, "Title", "Deney Tamamlandı", 46, (Color)HudArt.Green, TextAlignmentOptions.MidlineLeft, 28f);
         title.fontStyle = FontStyles.Bold;
         title.textWrappingMode = TextWrappingModes.NoWrap;
-        HudUI.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -76f), new Vector2(760f, 92f));
+        ScreenArt.TopPlace(title.rectTransform, 240f, -62f, rightW, 54f);
 
-        TMP_Text sub = HudUI.Text(frame.transform, "Sub",
-            "PH-01 üç yakıtı yerleştirdi, çıkış asansörünü tamir etti ve insanlığın son verisini ele geçirmek için üst kata ulaştı.",
-            22, (Color)HudArt.White, TextAlignmentOptions.Center, 15f);
-        HudUI.Place(sub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -176f), new Vector2(700f, 70f));
+        TMP_Text endingStory = HudUI.Text(frame.transform, "EndingNarrative",
+            Leaderboard.FormatPlayerText(
+                "Asansör alevler içinde kaldı — ama görev zaten yüzeye çıkmak değildi. " +
+                "İnsanlık çoktan yok olmuştu; bütün bu tesis, bir programın hayatta kalma sınırlarını ölçen son deneydi.\n\n" +
+                "<color=#7CFF8A>Örnek PH-01 tüm aşamaları başarıyla geçti. Veriler yedeklendi — bir sonraki test hazırlanıyor.</color>"),
+            19, (Color)ScreenArt.TextPrimary, TextAlignmentOptions.TopLeft, 14f);
+        ScreenArt.TopPlace(endingStory.rectTransform, 240f, -122f, rightW, 138f);
 
         if (timed) BuildScoreSection(frame.transform, runTime, rank, entryId);
 
-        Button replayBtn = HudUI.MakeButton(frame.transform, "ReplayButton", "TEKRAR OYNA", 26,
-            HudArt.Green, new Color32(14, 64, 38, 255), (Color)HudArt.White, Replay, out _);
-        HudUI.Place((RectTransform)replayBtn.transform, new Vector2(0.5f, 0f), new Vector2(-175f, 40f), new Vector2(320f, 74f));
+        // Alt butonlar
+        Button replayBtn = HudUI.MakeButton(frame.transform, "ReplayButton", "TEKRAR OYNA", 24,
+            HudArt.Green, new Color32(14, 62, 36, 255), (Color)HudArt.White, Replay, out _);
+        HudUI.Place((RectTransform)replayBtn.transform, new Vector2(0.5f, 0f), new Vector2(-172f, 32f), new Vector2(320f, 62f));
 
-        Button menuBtn = HudUI.MakeButton(frame.transform, "MainMenuButton", "ANA MENÜYE DÖN", 26,
-            HudArt.CyanMid, new Color32(14, 60, 78, 255), (Color)HudArt.White, GoToMainMenu, out _);
-        HudUI.Place((RectTransform)menuBtn.transform, new Vector2(0.5f, 0f), new Vector2(175f, 40f), new Vector2(320f, 74f));
+        Button menuBtn = HudUI.MakeButton(frame.transform, "MainMenuButton", "ANA MENÜYE DÖN", 22,
+            HudArt.CyanMid, ScreenArt.SurfaceHi, (Color)ScreenArt.TextPrimary, GoToMainMenu, out _);
+        HudUI.Place((RectTransform)menuBtn.transform, new Vector2(0.5f, 0f), new Vector2(172f, 32f), new Vector2(320f, 62f));
 
+        UiReveal.Attach(frame.rectTransform);
         HudUI.EnsureEventSystem();
         Debug.Log("<color=#7CFF8A>OYUN KAZANILDI!</color>");
         Time.timeScale = 0f;
@@ -74,55 +82,84 @@ public static class GameWinUI
 
     private static void BuildScoreSection(Transform frame, float runTime, int rank, long entryId)
     {
-        // Süre ve sıra
-        string rankText = rank > 0 ? "  ·  <color=#7CFF8A>" + rank + ". SIRA</color>" : "  ·  <color=#8AA0AA>İLK 10'A GİREMEDİN</color>";
-        TMP_Text time = HudUI.Text(frame, "RunTime", "SÜRE  <color=#59F2FF>" + RunTimer.Format(runTime) + "</color>" + rankText,
-            30, (Color)HudArt.White, TextAlignmentOptions.Center, 18f);
-        time.textWrappingMode = TextWrappingModes.NoWrap;
-        HudUI.Place(time.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -256f), new Vector2(740f, 42f));
+        const float sectionY = -278f;
+        const float cardH = 344f;
 
-        List<TMP_Text> names = null;
+        // Sol kart: koşu telemetrisi & isim kaydı
+        Image left = ScreenArt.AddInsetCard(frame, "RunSummaryCard", ScreenArt.BorderQuiet, ScreenArt.Surface, 32f, sectionY, 376f, cardH);
+
+        TMP_Text teleHead = HudUI.Text(left.transform, "TeleHead", "KOŞU TELEMETRİSİ", 14, (Color)ScreenArt.TextMuted, TextAlignmentOptions.MidlineLeft, 11f);
+        teleHead.textWrappingMode = TextWrappingModes.NoWrap;
+        ScreenArt.TopPlace(teleHead.rectTransform, 20f, -14f, 336f, 22f);
+
+        TMP_Text timeVal = HudUI.Text(left.transform, "RunTime", RunTimer.Format(runTime), 46, (Color)HudArt.Cyan, TextAlignmentOptions.MidlineLeft, 28f);
+        timeVal.fontStyle = FontStyles.Bold;
+        timeVal.textWrappingMode = TextWrappingModes.NoWrap;
+        ScreenArt.TopPlace(timeVal.rectTransform, 20f, -40f, 336f, 56f);
+
+        string rankStr = rank > 0 ? "#" + rank + " · İLK 10'A GİRDİN" : "İLK 10 DIŞI";
+        Color rankCol = rank > 0 ? (Color)HudArt.Green : (Color)ScreenArt.TextMuted;
+        TMP_Text rankTxt = HudUI.Text(left.transform, "RankText", rankStr, 18, rankCol, TextAlignmentOptions.MidlineLeft, 13f);
+        rankTxt.fontStyle = FontStyles.Bold;
+        rankTxt.textWrappingMode = TextWrappingModes.NoWrap;
+        ScreenArt.TopPlace(rankTxt.rectTransform, 20f, -98f, 336f, 28f);
+
+        ScreenArt.AddDivider(left.transform, 20f, -138f, 336f, (Color)ScreenArt.BorderQuiet, 2f);
+
         TMP_Text myName = null;
+        bool dirty = false;
 
-        // İsim kutusu (sadece ilk 10'a girdiyse)
         if (rank > 0)
         {
-            TMP_Text lbl = HudUI.Text(frame, "NameLabel", "İSİM", 22, (Color)HudArt.Dim, TextAlignmentOptions.MidlineRight);
-            HudUI.Place(lbl.rectTransform, new Vector2(0.5f, 1f), new Vector2(-300f, -310f), new Vector2(100f, 50f));
+            TMP_Text lbl = HudUI.Text(left.transform, "NameLabel", "SKOR TABLOSU ADI", 14, (Color)ScreenArt.TextMuted, TextAlignmentOptions.MidlineLeft, 11f);
+            lbl.textWrappingMode = TextWrappingModes.NoWrap;
+            ScreenArt.TopPlace(lbl.rectTransform, 20f, -154f, 336f, 22f);
 
-            TMP_InputField input = Leaderboard.MakeInput(frame, "NameInput", Leaderboard.LastName, 24);
-            HudUI.Place((RectTransform)input.transform, new Vector2(0.5f, 1f), new Vector2(-30f, -310f), new Vector2(380f, 50f));
+            TMP_InputField input = Leaderboard.MakeInput(left.transform, "NameInput", Leaderboard.LastName, 22);
+            ScreenArt.TopPlace((RectTransform)input.transform, 20f, -184f, 336f, 50f);
 
-            Button save = HudUI.MakeButton(frame, "SaveName", "KAYDET", 22,
-                HudArt.Green, new Color32(14, 64, 38, 255), (Color)HudArt.White, null, out TMP_Text saveLabel);
-            HudUI.Place((RectTransform)save.transform, new Vector2(0.5f, 1f), new Vector2(255f, -310f), new Vector2(150f, 50f));
+            Button save = HudUI.MakeButton(left.transform, "SaveName", "KAYDET", 20,
+                HudArt.Green, new Color32(14, 62, 36, 255), (Color)HudArt.White, null, out TMP_Text saveLabel);
+            ScreenArt.TopPlace((RectTransform)save.transform, 20f, -250f, 336f, 50f);
 
-            void Apply()
+            void Apply(bool playSfx)
             {
                 Leaderboard.Rename(entryId, input.text);
+                dirty = false;
                 if (myName != null) myName.text = Leaderboard.LastName;
-                saveLabel.text = "KAYDEDİLDİ";
-                Sfx.Play("ui_click", 0.7f);
+                if (saveLabel != null) saveLabel.text = "KAYDEDİLDİ";
+                if (playSfx) Sfx.Play("ui_click", 0.7f);
             }
-            save.onClick.AddListener(Apply);
-            input.onSubmit.AddListener(_ => Apply());
-            input.onValueChanged.AddListener(_ => saveLabel.text = "KAYDET");
+            save.onClick.AddListener(() => Apply(true));
+            input.onSubmit.AddListener(_ => Apply(true));
+            input.onEndEdit.AddListener(_ => { if (dirty) Apply(false); });
+            input.onValueChanged.AddListener(_ => { dirty = true; saveLabel.text = "KAYDET"; });
+            flushPendingName = () => { if (dirty && input != null) Apply(false); };
+        }
+        else
+        {
+            TMP_Text missNote = HudUI.Text(left.transform, "MissNote",
+                "En hızlı 10 koşudan birini tamamladığında adını bu alanda skor tablosuna yazdırabilirsin.",
+                17, (Color)ScreenArt.TextSecondary, TextAlignmentOptions.TopLeft, 13f);
+            ScreenArt.TopPlace(missNote.rectTransform, 20f, -158f, 336f, 120f);
         }
 
-        // İlk 5 listesi
-        RectTransform area = HudUI.Rect(frame, "TopList");
-        area.anchorMin = area.anchorMax = area.pivot = new Vector2(0.5f, 1f);
-        area.anchoredPosition = new Vector2(0f, rank > 0 ? -380f : -320f);
-        area.sizeDelta = new Vector2(700f, 220f);
-        names = Leaderboard.BuildList(area, 5, entryId, 34f, 22f);
+        // Sağ kart: İlk 5 listesi (6..10 arasıysak son satırda kendi sıramız görünür)
+        Image right = ScreenArt.AddInsetCard(frame, "TopListCard", ScreenArt.BorderQuiet, ScreenArt.Surface, 428f, sectionY, 520f, cardH);
 
-        IReadOnlyList<Leaderboard.Entry> list = Leaderboard.Entries;
-        for (int i = 0; i < names.Count && i < list.Count; i++)
-            if (list[i].id == entryId) myName = names[i];
+        TMP_Text listHead = HudUI.Text(right.transform, "ListHead", "EN HIZLI KOŞULAR (İLK 5)", 14, (Color)ScreenArt.TextMuted, TextAlignmentOptions.MidlineLeft, 11f);
+        listHead.textWrappingMode = TextWrappingModes.NoWrap;
+        ScreenArt.TopPlace(listHead.rectTransform, 20f, -14f, 480f, 22f);
+
+        RectTransform area = HudUI.Rect(right.transform, "TopList");
+        ScreenArt.TopPlace(area, 16f, -44f, 488f, 284f);
+        Leaderboard.BuildList(area, 5, entryId, 44f, 20f, out myName);
     }
 
     private static void Replay()
     {
+        flushPendingName?.Invoke();
+        flushPendingName = null;
         Time.timeScale = 1f;
         ScrapInventory.Reset();
         FuelInventory.Reset();
@@ -132,6 +169,8 @@ public static class GameWinUI
 
     private static void GoToMainMenu()
     {
+        flushPendingName?.Invoke();
+        flushPendingName = null;
         Time.timeScale = 1f;
         ScrapInventory.Reset();
         FuelInventory.Reset();

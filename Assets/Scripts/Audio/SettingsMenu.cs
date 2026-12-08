@@ -98,7 +98,10 @@ public class SettingsMenu : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Escape))
         {
             if (Leaderboard.IsOverlayOpen) Leaderboard.HideOverlay();
+            else if (ProtocolInfoUI.IsOpen) ProtocolInfoUI.Hide();
+            else if (PlayerNamePromptUI.IsOpen) PlayerNamePromptUI.Hide();
             else if (ElevatorRepairUI.IsOpen) ElevatorRepairUI.Hide();
+            else if (GameWinUI.IsOpen || GameOverUI.IsOpen) return;
             else if (IsOpen) Close();
             else Open();
         }
@@ -107,6 +110,7 @@ public class SettingsMenu : MonoBehaviour
     public static void Toggle()
     {
         if (instance == null) return;
+        if (!IsOpen && (GameWinUI.IsOpen || GameOverUI.IsOpen || PlayerNamePromptUI.IsOpen || ProtocolInfoUI.IsOpen)) return;
         if (IsOpen) instance.Close(); else instance.Open();
     }
 
@@ -234,7 +238,6 @@ public class SettingsMenu : MonoBehaviour
         Section(ref y, "OYNANIŞ", RuntimeArt.CpuIcon);
         CombatSpeedRow(ref y);
         TimerRow(ref y);
-        LeaderboardRow(ref y);
         y -= 18f;
 
         // ---- butonlar ----
@@ -524,17 +527,6 @@ public class SettingsMenu : MonoBehaviour
                     : HudArt.Panel(HudArt.Outline, new Color32(10, 22, 30, 255));
             if (b.label != null) b.label.color = selected ? new Color32(235, 255, 255, 255) : DimText;
         }
-    }
-
-    private void LeaderboardRow(ref float y)
-    {
-        RectTransform row = OptionRow(ref y, "Leaderboard Row", "Skor Tablosu", HudArt.TrophyIcon);
-        var b = OptionButton(row, "GÖSTER", 300f, 148f * 2f + 14f, () =>
-        {
-            Leaderboard.ShowOverlay();
-        });
-        b.bg.sprite = HudArt.Panel(HudArt.CyanMid, new Color32(14, 46, 60, 255));
-        b.label.color = TextColor;
     }
 
     private void RefreshCombatSpeedButtons()

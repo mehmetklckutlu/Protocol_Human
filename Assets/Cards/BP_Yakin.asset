@@ -17,7 +17,7 @@ MonoBehaviour:
   icon: {fileID: 21300000, guid: a1020000000000000000000000000001, type: 3}
   description: 
   cpuCost: 0
-  scrapCost: 6
+  scrapCost: 5
   strongCard: 0
   damage:
     min: 0

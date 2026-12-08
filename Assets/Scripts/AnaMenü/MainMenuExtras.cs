@@ -53,6 +53,12 @@ public class MainMenuExtras : MonoBehaviour
                 bright = new Color32(182, 248, 255, 255);
                 dark = new Color32(28, 132, 178, 255);
                 break;
+            case MenuButtonType.Protocol:
+                label = "PROTOCOL";
+                glow = new Color32(100, 236, 160, 255);
+                bright = new Color32(198, 255, 222, 255);
+                dark = new Color32(32, 134, 78, 255);
+                break;
             case MenuButtonType.Cikis:
                 label = "ÇIKIŞ";
                 glow = new Color32(255, 112, 56, 255);
@@ -245,6 +251,12 @@ public class MainMenuExtras : MonoBehaviour
                 return new[] { "#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#" };
             case 'Ş':
                 return new[] { ".####", "#....", "#....", ".###.", "....#", "....#", "####.", "..#.." };
+            case 'P':
+                return new[] { "####.", "#...#", "#...#", "####.", "#....", "#....", "#...." };
+            case 'T':
+                return new[] { "#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.." };
+            case 'C':
+                return new[] { ".###.", "#...#", "#....", "#....", "#....", "#...#", ".###." };
             default:
                 return new[] { "...", "...", "...", "...", "...", "...", "..." };
         }

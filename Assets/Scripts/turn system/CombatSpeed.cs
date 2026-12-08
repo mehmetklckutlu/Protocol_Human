@@ -14,8 +14,12 @@ public static class CombatSpeed
 
     public static readonly int[] AllowedLevels = { 1, 2, 4 };
 
-    /// <summary>1x savaş hızındaki temel kare/saniye yürüyüş hızı (okunaklı, ağır tempolu taktik hareket).</summary>
-    public const float BaseCombatMoveSpeed = 3.5f;
+    /// <summary>1x savaş hızındaki temel kare/saniye yürüyüş hızı.</summary>
+    public const float BaseCombatMoveSpeed = 4.0f;
+
+    /// <summary>Temel oyun hızı çarpanı (keşif yürüyüşü ve savaş bekleme süreleri biraz daha akıcı).</summary>
+    public const float BaseTempoScale = 1.15f;
+    public const float BaseExplorationMoveMultiplier = 1.15f;
 
     public static event Action<int> OnChanged;
 
@@ -40,10 +44,13 @@ public static class CombatSpeed
         }
     }
 
-    public static float Multiplier => Level;
+    public static float Multiplier => Level * BaseTempoScale;
 
     /// <summary>Seçili savaş hızına (1x / 2x / 4x) göre aktif savaş hareket hızı.</summary>
-    public static float CombatMoveSpeed => BaseCombatMoveSpeed * Multiplier;
+    public static float CombatMoveSpeed => BaseCombatMoveSpeed * Level;
+
+    /// <summary>Savaş hızı 2x / 4x seçildiğinde süre sayacının paralel hızlanma çarpanı (tam 2x/4x olmadan hızlanır).</summary>
+    public static float TimerMultiplier => Level >= 4 ? 1.85f : Level >= 2 ? 1.35f : 1f;
 
     public static float ScaleDuration(float baseSeconds)
     {

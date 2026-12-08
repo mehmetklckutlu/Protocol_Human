@@ -59,9 +59,9 @@ public static class DengeTablosu
         Util("A_Patlat",       "Kendini Patlat",        cpu: 0, scrap: 0, c => { c.selfDestruct = true; c.blastRadius = 2; c.blastDamage = R(40, 55); }),
 
         // Blueprint'ler (0 CPU + hurda; artık kart değil sol orta HUD'dan çağrılır)
-        Summon("BP_Yakin", "Blueprint: Yakın Drone", cpu: 0, scrap: 6,  prefab: "Drone_Dost_Yakin"),
-        Summon("BP_Uzak",  "Blueprint: Uzak Drone",  cpu: 0, scrap: 6,  prefab: "Drone_Dost_Uzak"),
-        Summon("BP_Boss",  "Blueprint: Boss Drone",  cpu: 0, scrap: 12, prefab: "Drone_Dost_Boss"),
+        Summon("BP_Yakin", "Blueprint: Yakın Drone", cpu: 0, scrap: 5,  prefab: "Drone_Dost_Yakin"),
+        Summon("BP_Uzak",  "Blueprint: Uzak Drone",  cpu: 0, scrap: 5,  prefab: "Drone_Dost_Uzak"),
+        Summon("BP_Boss",  "Blueprint: Boss Drone",  cpu: 0, scrap: 10, prefab: "Drone_Dost_Boss"),
     };
 
     /// <summary>Saldırı kartlarının varsayılan kritik şansı (kritik = x1.5 hasar).</summary>

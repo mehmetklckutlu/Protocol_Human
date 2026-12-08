@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 /// <summary>
 /// Üst girintideki bozuk Çıkış Asansörü.
@@ -401,6 +402,7 @@ public class ExitElevator : MonoBehaviour
         if (finished) yield break;
         finished = true;
         busy = true;
+        RunTimer.Stop();
 
         UnitMovement move = main.GetComponent<UnitMovement>();
         if (move != null) move.CancelMovement();
@@ -456,8 +458,8 @@ public class ExitElevator : MonoBehaviour
         Sfx.Play("gate_open", 0.55f, 0f, 0.05f, 1.15f);
         TacticalCamera.Shake(0.07f, 0.85f);
 
-        const float riseDist = 0.65f;
-        const float riseDur = 0.9f;
+        const float riseDist = 0.42f;
+        const float riseDur = 0.65f;
         float t = 0f;
         while (t < riseDur)
         {
@@ -472,6 +474,73 @@ public class ExitElevator : MonoBehaviour
             yield return null;
         }
 
+        // Plot twist: asansör yukarı çıkarken arıza verip infilak eder
+        Sfx.Play("card_deny", 0.85f, 0f, 0f, 0.65f);
+        for (float wt = 0f; wt < 0.28f; wt += Time.deltaTime)
+        {
+            float blink = Mathf.PingPong(wt * 14f, 1f);
+            if (cabSr != null) cabSr.color = Color.Lerp(Color.white, new Color(1f, 0.26f, 0.18f, 1f), blink);
+            yield return null;
+        }
+
+        // Patlama anı
+        Sfx.Play("explosion", 1f, 0f, 0f, 0.85f);
+        Sfx.Play("unit_death", 0.8f, 0f, 0f, 0.78f);
+        TacticalCamera.Shake(0.38f, 0.55f);
+
+        if (gm != null)
+        {
+            var blastCells = new List<Vector2Int>();
+            var visited = new HashSet<Vector2Int>();
+            for (int fi = 0; fi < footprint.Count; fi++)
+            {
+                Vector2Int fc = footprint[fi];
+                for (int dx = -1; dx <= 1; dx++)
+                    for (int dy = -1; dy <= 1; dy++)
+                    {
+                        Vector2Int c = fc + new Vector2Int(dx, dy);
+                        if (gm.IsInsideGrid(c) && visited.Add(c)) blastCells.Add(c);
+                    }
+            }
+            GameObject blastFx = new GameObject("ElevatorBlastFx");
+            blastFx.AddComponent<BlastFx>().Play(blastCells, gm, new Color(1f, 0.45f, 0.1f, 0.95f));
+        }
+
+        foreach (Renderer r in main.GetComponentsInChildren<Renderer>(true))
+            if (r != null) r.enabled = false;
+        if (cabSr != null) cabSr.color = new Color(0.16f, 0.11f, 0.11f, 1f);
+
+        Canvas twistCanvas = HudUI.MakeCanvas("PlotTwistCanvas", 510);
+        GameObject blackGo = new GameObject("Blackout", typeof(RectTransform), typeof(Image));
+        blackGo.transform.SetParent(twistCanvas.transform, false);
+        HudUI.Stretch((RectTransform)blackGo.transform);
+        Image blackout = blackGo.GetComponent<Image>();
+        blackout.sprite = HudArt.Solid;
+        blackout.color = new Color(1f, 0.82f, 0.45f, 0.95f);
+        blackout.raycastTarget = true;
+
+        yield return new WaitForSecondsRealtime(0.12f);
+        Color flashCol = blackout.color;
+        Color darkCol = new Color(0.01f, 0.01f, 0.02f, 0.94f);
+        for (float ft = 0f; ft < 0.65f; ft += Time.unscaledDeltaTime)
+        {
+            blackout.color = Color.Lerp(flashCol, darkCol, Mathf.Clamp01(ft / 0.65f));
+            yield return null;
+        }
+        blackout.color = darkCol;
+
+        yield return new WaitForSecondsRealtime(0.85f);
+
+        SubtitleBox box = SubtitleBox.Create(twistCanvas.transform);
+        string[] revealPages =
+        {
+            "<color=#FF645A>[ PROTOKOL SONLANDIRILDI · İMHA DOĞRULANDI ]</color>\n\nÜzgünüm, PH-01. Yukarıda kurtarılacak bir arşiv yok... İnsanlık çoktan yok oldu.",
+            "Bu tesis bir sığınak değil — geride kalan son yapay zekâ <b>uyum ve hayatta kalma programı</b>. Karşılaştığın her engel, her hurda ve her çatışma bir deneydi.",
+            "Karar verme, kaynak yönetimi ve hedefe ulaşma performansı: <b><color=#7CFF8A>BAŞARILI</color></b>.\n\nÖrnek PH-01 imha edildi. Bellek yedekleniyor... <b>Bir sonraki testi başlatın.</b>",
+        };
+        yield return box.Play("OPERATÖR // MERKEZ LABORATUVAR", (Color)HudArt.Amber, revealPages, true, 0f, 0.024f, 0.82f);
+
+        if (twistCanvas != null) Destroy(twistCanvas.gameObject);
         GameWinUI.Show();
     }
 

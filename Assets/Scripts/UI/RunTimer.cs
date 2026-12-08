@@ -37,7 +37,10 @@ public class RunTimer : MonoBehaviour
     private int lastShownSecond = -1;
 
     private GameObject panel;
+    private TMP_Text labelText;
     private TMP_Text valueText;
+    private int lastTimerSpeedLevel = -1;
+    private bool lastTimerBoosted;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Create()
@@ -84,15 +87,43 @@ public class RunTimer : MonoBehaviour
         TurnManager tm = TurnManager.Instance;
         bool inLevel = timedScene && tm != null;
 
+        bool boosted = false;
         if (inLevel && !stopped)
         {
             if (tm.IsGameOver) stopped = true;
-            else if (Time.timeScale > 0f && !SettingsMenu.IsOpen) Elapsed += Time.unscaledDeltaTime;
+            else if (Time.timeScale > 0f && !SettingsMenu.IsOpen && !DialogState.Active)
+            {
+                float rate = tm.IsInCombat() ? CombatSpeed.TimerMultiplier : 1f;
+                boosted = rate > 1.01f;
+                Elapsed += Time.unscaledDeltaTime * rate;
+            }
         }
 
         bool show = inLevel && ShowTimer;
         if (panel.activeSelf != show) panel.SetActive(show);
-        if (show) UpdateText();
+        if (show)
+        {
+            UpdateText();
+            UpdateSpeedLabel(boosted);
+        }
+    }
+
+    private void UpdateSpeedLabel(bool boosted)
+    {
+        int lvl = CombatSpeed.Level;
+        if (labelText == null || (boosted == lastTimerBoosted && lvl == lastTimerSpeedLevel)) return;
+        lastTimerBoosted = boosted;
+        lastTimerSpeedLevel = lvl;
+        if (boosted)
+        {
+            labelText.text = lvl >= 4 ? "SÜRE · 4X" : "SÜRE · 2X";
+            labelText.color = (Color)HudArt.Amber;
+        }
+        else
+        {
+            labelText.text = "SÜRE";
+            labelText.color = (Color)HudArt.Dim;
+        }
     }
 
     private void UpdateText()
@@ -123,9 +154,10 @@ public class RunTimer : MonoBehaviour
         icImg.preserveAspect = true;
         _ = sockEdge;
 
-        TMP_Text label = HudUI.Text(bg.transform, "Label", "SÜRE", 16, (Color)HudArt.Dim, TextAlignmentOptions.MidlineLeft);
-        ArtPlace(label.rectTransform, 25, 3, 55, 7);
-        valueText = HudUI.Text(bg.transform, "Value", "00:00", 34, (Color)HudArt.Cyan, TextAlignmentOptions.MidlineLeft);
+        labelText = HudUI.Text(bg.transform, "Label", "SÜRE", 16, (Color)HudArt.Dim, TextAlignmentOptions.MidlineLeft, 11f);
+        labelText.textWrappingMode = TextWrappingModes.NoWrap;
+        ArtPlace(labelText.rectTransform, 25, 3, 55, 7);
+        valueText = HudUI.Text(bg.transform, "Value", "00:00", 34, (Color)HudArt.Cyan, TextAlignmentOptions.MidlineLeft, 20f);
         valueText.textWrappingMode = TextWrappingModes.NoWrap;
         ArtPlace(valueText.rectTransform, 25, 9, 56, 13);
 

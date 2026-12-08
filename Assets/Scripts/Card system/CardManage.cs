@@ -28,6 +28,8 @@ public class CardManager : MonoBehaviour
 
     [Header("Ana Drone: Oyun Başında Elde Olan Kartlar (isteğe bağlı)")]
     [SerializeField] private List<CardData> startingCards = new List<CardData>();
+    [Tooltip("Oyun başında rastgele havuzdan (randomPool) ele verilecek ekstra kart sayısı.")]
+    [SerializeField, Min(0)] private int startingRandomCards = 1;
 
     [Header("Dost Drone")]
     [Tooltip("Dost drone kartını oynadıktan sonra sıranın otomatik geçmesi için bekleme (animasyon/yazı görünsün diye).")]
@@ -68,6 +70,20 @@ public class CardManager : MonoBehaviour
         {
             if (c.cardType == CardType.Summon) BlueprintInventory.Add(c);
             else Hand.Add(c);
+        }
+        if (startingRandomCards > 0 && randomPool.Count > 0)
+        {
+            var starterDrawn = new List<CardData>(startingRandomCards);
+            for (int i = 0; i < startingRandomCards; i++)
+            {
+                if (!HasRoom) break;
+                CardData picked = PickWeightedFromPool(false, starterDrawn);
+                if (picked == null) picked = PickWeightedFromPool(false, starterDrawn, ignoreCpuConstraint: true);
+                if (picked == null) break;
+                if (picked.cardType == CardType.Summon) BlueprintInventory.Add(picked);
+                else Hand.Add(picked);
+                starterDrawn.Add(picked);
+            }
         }
     }
 

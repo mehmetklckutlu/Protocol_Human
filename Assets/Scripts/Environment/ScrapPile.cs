@@ -212,7 +212,7 @@ public class ScrapPile : MonoBehaviour
             yield return null;
         }
 
-        int scrapAmount = scrap.Roll();
+        int scrapAmount = Mathf.Max(1, scrap.Roll());
         ScrapInventory.Add(scrapAmount);
         Sfx.StopLoop(searchLoop, 0.2f);
         searchLoop = null;

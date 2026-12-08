@@ -413,7 +413,7 @@ public class UnitMovement : MonoBehaviour
                     budget = 0f;
                 }
                 yield return null;
-                float stepSpeed = combatMove ? CombatSpeed.CombatMoveSpeed : moveSpeed;
+                float stepSpeed = combatMove ? CombatSpeed.CombatMoveSpeed : moveSpeed * CombatSpeed.BaseExplorationMoveMultiplier;
                 budget += stepSpeed * Time.deltaTime;
             }
 

@@ -598,43 +598,83 @@ public class TutorialManager : MonoBehaviour
     {
         Sfx.Play("mission_ready", 0.8f, 0f, 1f);
 
-        // Arka planı karartan katman (tıklamayı da tutar)
-        GameObject root = new GameObject("TestComplete", typeof(RectTransform), typeof(Image));
-        root.transform.SetParent(canvas.transform, false);
-        HudUI.Stretch((RectTransform)root.transform);
-        root.GetComponent<Image>().color = new Color(0f, 0.02f, 0.04f, 0.85f);
+        ScreenArt.AddDim(canvas.transform, 0.86f);
 
-        // HUD temalı pencere
-        Image frame = HudUI.Panel(root.transform, "Frame", new Color32(40, 150, 80, 255));
+        const float W = 960f, H = 604f;
+        Image frame = HudUI.Panel(canvas.transform, "Frame", new Color32(46, 152, 88, 255), ScreenArt.BgDeep);
         frame.raycastTarget = true;
-        HudUI.Place(frame.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(980f, 560f));
-        HudUI.Accent(frame.transform, (Color)HudArt.Green, 120f);
+        HudUI.Place(frame.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, H));
+        ScreenArt.AddScanlines(frame.transform, 0.04f);
+        ScreenArt.AddTopBar(frame.transform, W, "TESİS TEST PROTOKOLÜ // ONAYLANDI", "YETKİ: SINIF-A", (Color)HudArt.Green);
 
-        TMP_Text title = HudUI.Text(frame.transform, "Title", "TEST PROTOKOLÜ TAMAMLANDI", 52, (Color)HudArt.Green,
-                                    TextAlignmentOptions.Center, 30f);
+        // Üst bant: birim rozeti + başlık
+        Image badge = ScreenArt.AddInsetCard(frame.transform, "Badge", new Color32(46, 152, 88, 255), ScreenArt.Surface, 32f, -60f, 88f, 88f);
+        ScreenArt.AddArt(badge.transform, "DroneIcon", ScreenArt.MainDroneSprite, 10f, -10f, 68f, 68f);
+
+        TMP_Text title = HudUI.Text(frame.transform, "Title", "Test Protokolü Tamamlandı", 42, (Color)HudArt.Green,
+                                    TextAlignmentOptions.MidlineLeft, 26f);
         title.fontStyle = FontStyles.Bold;
         title.textWrappingMode = TextWrappingModes.NoWrap;
-        HudUI.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(900f, 70f));
+        ScreenArt.TopPlace(title.rectTransform, 140f, -60f, 780f, 48f);
 
-        Image line = HudUI.Panel(frame.transform, "Line", new Color32(40, 150, 80, 255));
-        line.sprite = HudArt.Solid;
-        line.type = Image.Type.Simple;
-        line.color = new Color(HudArt.Green.r / 255f, HudArt.Green.g / 255f, HudArt.Green.b / 255f, 0.45f);
-        HudUI.Place(line.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -118f), new Vector2(880f, 3f));
+        TMP_Text subtitle = HudUI.Text(frame.transform, "Subtitle",
+            Leaderboard.FormatPlayerText("PH-01 tüm saha testlerini başarıyla geçti ve aktif görev için onaylandı."),
+            20, (Color)ScreenArt.TextSecondary, TextAlignmentOptions.TopLeft, 14f);
+        ScreenArt.TopPlace(subtitle.rectTransform, 140f, -112f, 780f, 40f);
 
-        TMP_Text body = HudUI.Text(frame.transform, "Body",
-            "PH-01 tüm test aşamalarını başarıyla geçti.\n\n" +
-            "<color=#78A0AA>Hareket · Hurda · Yakıt & Kapı · Savaş · Savunma & Onarım · Varil · Destek Drone</color>\n" +
-            "<color=#7CFF8A>DOĞRULANDI</color>\n\n" +
-            "Durum: <b><color=#7CFF8A>GÖREVE HAZIR</color></b>\n\n" +
-            "Görev: İnsanlığa ait verileri bul ve kurtar.\n" +
-            "<i>İyi şanslar, PH-01. İnsanlığın hafızası artık sana emanet.</i>",
-            26, (Color)HudArt.White, TextAlignmentOptions.Center, 16f);
-        HudUI.Place(body.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 10f), new Vector2(880f, 280f));
+        // Orta alan: 2 sütunlu doğrulama listesi
+        Image listCard = ScreenArt.AddInsetCard(frame.transform, "ChecklistCard", ScreenArt.BorderQuiet, ScreenArt.Surface, 32f, -168f, 896f, 232f);
+        TMP_Text listHeader = HudUI.Text(listCard.transform, "ListHead", "DOĞRULANAN SİSTEM MODÜLLERİ", 14,
+                                         (Color)ScreenArt.TextMuted, TextAlignmentOptions.MidlineLeft, 11f);
+        listHeader.textWrappingMode = TextWrappingModes.NoWrap;
+        ScreenArt.TopPlace(listHeader.rectTransform, 20f, -12f, 420f, 24f);
+        ScreenArt.AddDivider(listCard.transform, 20f, -40f, 856f, (Color)ScreenArt.BorderQuiet, 2f);
 
-        Button b = HudUI.MakeButton(frame.transform, "StartMission", "GÖREVE BAŞLA", 30,
-            HudArt.Green, new Color32(14, 60, 34, 255), (Color)HudArt.White, StartMission, out _);
-        HudUI.Place((RectTransform)b.transform, new Vector2(0.5f, 0f), new Vector2(0f, 36f), new Vector2(420f, 76f));
+        string[] checks =
+        {
+            "Hareket ve Keşif",
+            "Hurda Toplama",
+            "Yakıt ve Kapı Sistemi",
+            "Taktik Savaş",
+            "Savunma ve Onarım",
+            "Patlayıcı Varil",
+            "Destek Drone Çağrısı",
+        };
+        for (int i = 0; i < checks.Length; i++)
+        {
+            int col = i < 4 ? 0 : 1;
+            int row = i < 4 ? i : i - 4;
+            float cx = 24f + col * 438f;
+            float cy = -54f - row * 40f;
+
+            ScreenArt.AddArt(listCard.transform, "CheckIcon_" + i, HudArt.CheckIcon, cx, cy + 0f - 6f, 20f, 20f);
+            TMP_Text item = HudUI.Text(listCard.transform, "Check_" + i, checks[i], 20, (Color)ScreenArt.TextPrimary,
+                                       TextAlignmentOptions.MidlineLeft, 14f);
+            item.textWrappingMode = TextWrappingModes.NoWrap;
+            ScreenArt.TopPlace(item.rectTransform, cx + 32f, cy, 380f, 32f);
+        }
+
+        // Sağ sütun 4. satır: Genel durum rozeti
+        Image readyPill = ScreenArt.AddInsetCard(listCard.transform, "ReadyBadge", new Color32(46, 152, 88, 255),
+                                                 new Color32(14, 48, 30, 255), 462f, -174f, 410f, 36f);
+        TMP_Text readyText = HudUI.Text(readyPill.transform, "ReadyText", "DURUM · GÖREVE HAZIR", 18,
+                                        (Color)HudArt.Green, TextAlignmentOptions.Center, 13f);
+        readyText.fontStyle = FontStyles.Bold;
+        readyText.textWrappingMode = TextWrappingModes.NoWrap;
+
+        // Görev emri bandı
+        Image brief = ScreenArt.AddInsetCard(frame.transform, "BriefingBand", HudArt.CyanMid, ScreenArt.SurfaceHi, 32f, -416f, 896f, 76f);
+        ScreenArt.AddSolid(brief.transform, "LeftBar", (Color)HudArt.Cyan, 10f, -12f, 4f, 52f);
+        TMP_Text directive = HudUI.Text(brief.transform, "Directive",
+            Leaderboard.FormatPlayerText("Görev Emri: Alt tesis koridorlarından 3 yakıt hücresini topla, çıkış asansörünü onar ve insanlığın son veri arşivini yüzeye çıkar. İyi şanslar, PH-01."),
+            18, (Color)ScreenArt.TextPrimary, TextAlignmentOptions.MidlineLeft, 13f);
+        ScreenArt.TopPlace(directive.rectTransform, 28f, -10f, 846f, 56f);
+
+        Button b = HudUI.MakeButton(frame.transform, "StartMission", "GÖREVE BAŞLA", 26,
+            HudArt.Green, new Color32(14, 62, 36, 255), (Color)HudArt.White, StartMission, out _);
+        HudUI.Place((RectTransform)b.transform, new Vector2(0.5f, 0f), new Vector2(0f, 32f), new Vector2(360f, 64f));
+
+        UiReveal.Attach(frame.rectTransform);
     }
 
     private void StartMission()

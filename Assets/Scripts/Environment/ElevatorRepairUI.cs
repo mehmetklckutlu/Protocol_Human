@@ -204,7 +204,7 @@ public class ElevatorRepairUI : MonoBehaviour
         repairButtonLabel.text = $"ASANSÖRÜ TAMİR ET (-{reqScrap} HURDA)";
 
         if (canRepair)
-            hintText.text = "<color=#78FF96>Tüm yakıtlar yuvalarında! Tamir ettiğinde PH-01 otomatik olarak asansöre binip üst kata çıkacak.</color>";
+            hintText.text = Leaderboard.FormatPlayerText("<color=#78FF96>Tüm yakıtlar yuvalarında! Tamir ettiğinde PH-01 otomatik olarak asansöre binip üst kata çıkacak.</color>");
         else if (anyInBag)
             hintText.text = "<color=#FFB833>Çantandaki yakıtları önce asansörün yanındaki aynı renkli yuvalara tak.</color>";
         else if (installedCount < 3)

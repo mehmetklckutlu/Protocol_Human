@@ -120,7 +120,7 @@ public class SubtitleBox : MonoBehaviour
 
         bool inCombat = TurnManager.Instance != null && TurnManager.Instance.IsInCombat();
         root.anchoredPosition = new Vector2(0f, inCombat ? combatY : exploreY);
-        speakerText.text = speaker;
+        speakerText.text = Leaderboard.FormatPlayerText(speaker);
         speakerText.color = accentColor;
         accent.color = accentColor;
         hintText.gameObject.SetActive(false);
@@ -128,7 +128,7 @@ public class SubtitleBox : MonoBehaviour
 
         for (int i = 0; i < pages.Count; i++)
         {
-            string page = pages[i];
+            string page = Leaderboard.FormatPlayerText(pages[i]);
             onPage?.Invoke(page);
             SetBody(page);
             if (i == 0) yield return Fade(group.alpha, 1f, 0.15f);

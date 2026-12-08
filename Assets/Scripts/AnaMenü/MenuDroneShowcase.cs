@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 /// <summary>
 /// Ana Menü'nün solunda büyük halde bekleyen Ana Drone vitrini.
@@ -45,7 +46,9 @@ public class MenuDroneShowcase : MonoBehaviour
             transform.localScale = baseScale;
         }
 
-        if (!SettingsMenu.IsOpen && Input.GetMouseButtonDown(0) && IsMouseOver())
+        bool blocked = SettingsMenu.IsOpen || PlayerNamePromptUI.IsOpen || Leaderboard.IsOverlayOpen || ProtocolInfoUI.IsOpen
+                       || (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject());
+        if (!blocked && Input.GetMouseButtonDown(0) && IsMouseOver())
             OnDroneClicked();
     }
 

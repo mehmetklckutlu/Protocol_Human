@@ -638,7 +638,7 @@ public class TurnOrderUI : MonoBehaviour
 
     private static string UnitTitle(Unit u, DroneUnit d)
     {
-        if (u.isMainDrone) return "PH-01";
+        if (u.isMainDrone) return Leaderboard.LastName;
         string type = d == null ? "DRONE" :
             d.droneType == DroneType.Ranged ? "UZAK" :
             d.droneType == DroneType.Boss ? "BOSS" : "YAKIN";
