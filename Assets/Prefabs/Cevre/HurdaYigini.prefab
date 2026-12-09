@@ -107,9 +107,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ScrapPile
   searchDuration: 1.5
   scrap:
-    min: 3
-    max: 6
-  blueprintChance: 0.25
+    min: 5
+    max: 10
+  blueprintChance: 0.255
   cardChance: 0.25
   blueprints:
   - {fileID: 11400000, guid: c4d0f152999135548857c0b4652e42a1, type: 2}
