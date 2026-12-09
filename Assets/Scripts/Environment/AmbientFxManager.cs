@@ -285,6 +285,67 @@ public class AmbientFxManager : MonoBehaviour
 
     // ------------------------------------------------------------------ parçacık API
 
+    /// <summary>
+    /// Savaşta vurulan birimden piksel kıvılcım saçar. Hasar arttıkça kıvılcım çoğalır; kritik vuruşta
+    /// daha büyük parlar. Hasarın tamamı kalkana geldiyse kıvılcımlar mavi olur.
+    /// </summary>
+    public static void HitSparks(Vector3 pos, int damage, int absorbed, bool crit)
+    {
+        if (damage <= 0 && absorbed <= 0) return;
+        AmbientFxManager m = Instance;
+        if (m == null)
+        {
+            m = FindFirstObjectByType<AmbientFxManager>();
+            if (m == null) m = new GameObject("AmbientFx").AddComponent<AmbientFxManager>();
+        }
+        float cs = GridManager.Instance != null ? GridManager.Instance.CellSize : 1f;
+        float px = m.Px(cs);
+        bool shieldOnly = damage <= 0;
+
+        // Drone'un gövdesinden çıksın (tam merkez yerine biraz rastgele)
+        Vector2 o = (Vector2)pos + new Vector2(Random.Range(-4, 5), Random.Range(-2, 6)) * px;
+
+        Color flash = shieldOnly ? new Color(0.6f, 0.9f, 1f, 0.95f) : new Color(1f, 0.95f, 0.7f, 0.95f);
+        Color flashEnd = shieldOnly ? new Color(0.3f, 0.7f, 1f, 0.4f) : new Color(1f, 0.7f, 0.3f, 0.4f);
+        float flashSize = crit ? 16f : 12f;
+        m.Emit(o, Vector2.zero, crit ? 0.22f : 0.16f, flashSize, flashSize - 3f, flash, flashEnd, 0f, 0f, 11, px, blobN: 1);
+        // Parlak çekirdek
+        m.Emit(o, Vector2.zero, crit ? 0.12f : 0.08f, crit ? 6f : 4f, 2f, Color.white, flash, 0f, 0f, 12, px, blobN: 1);
+
+        int total = Mathf.Max(damage, absorbed);
+        int n = Mathf.Clamp(14 + total / 2, 14, 30);
+        if (crit) n = Mathf.RoundToInt(n * 1.6f);
+        for (int i = 0; i < n; i++)
+        {
+            float ang = Random.Range(0f, Mathf.PI * 2f);
+            float sp = Random.Range(70f, crit ? 190f : 150f) * px;
+            Vector2 v = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * sp + new Vector2(0f, 20f * px);
+            Color c0, c1;
+            if (shieldOnly)
+            {
+                c0 = Random.value < 0.5f ? new Color(0.85f, 0.97f, 1f, 1f) : new Color(0.45f, 0.85f, 1f, 1f);
+                c1 = new Color(0.2f, 0.5f, 1f, 1f);
+            }
+            else
+            {
+                c0 = Random.value < 0.5f ? new Color(1f, 1f, 0.85f, 1f) : new Color(1f, 0.85f, 0.35f, 1f);
+                c1 = new Color(1f, 0.4f, 0.1f, 1f);
+            }
+            float size = Random.value < (crit ? 0.65f : 0.45f) ? 2f : 1f;
+            m.Emit(o, v, Random.Range(0.5f, 1f), size, 1f, c0, c1, -70f * px, 2.2f, 11, px);
+        }
+
+        // Yavaşça düşüp sönen közler: vuruştan sonra bir süre daha görünür kalır
+        int embers = crit ? 8 : 5;
+        for (int i = 0; i < embers; i++)
+        {
+            Vector2 v = new Vector2(Random.Range(-30f, 30f), Random.Range(10f, 40f)) * px;
+            Color e0 = shieldOnly ? new Color(0.5f, 0.85f, 1f, 1f) : new Color(1f, 0.6f, 0.2f, 1f);
+            Color e1 = shieldOnly ? new Color(0.2f, 0.4f, 0.9f, 1f) : new Color(0.8f, 0.2f, 0.05f, 1f);
+            m.Emit(o, v, Random.Range(0.9f, 1.5f), 2f, 1f, e0, e1, -55f * px, 1.2f, 11, px);
+        }
+    }
+
     public bool IsOnScreen(Vector3 p, float margin)
     {
         Camera cam = Camera.main;

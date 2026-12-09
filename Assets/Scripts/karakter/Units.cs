@@ -228,6 +228,8 @@ public class Unit : MonoBehaviour
 
         float shake = damage <= 0 ? 0.06f : crit ? 0.24f : Mathf.Lerp(0.1f, 0.17f, roll01);
         TacticalCamera.Shake(shake, crit ? 0.22f : 0.16f);
+        // Vurulan drone'dan piksel kıvılcım saçılsın (kalkana gelen vuruşta mavi)
+        AmbientFxManager.HitSparks(transform.position, damage, absorbed, crit);
         if (gameObject.activeInHierarchy)
         {
             if (hitFlashCoroutine != null) StopCoroutine(hitFlashCoroutine);
